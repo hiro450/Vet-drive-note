@@ -1,0 +1,2655 @@
+<!DOCTYPE html>
+<html lang="ja"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VetDriveNote — 獣医師向け Google Drive連動ノート</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+JP:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <!-- JSZip (NotionエクスポートZIP解凍用) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
+  <!-- Google Identity Services (GIS) -->
+  <script src="https://accounts.google.com/gsi/client" async="" defer=""></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans JP"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            notion: {
+              bg: '#FFFFFF',
+              sidebar: '#F7F7F5',
+              hover: '#EFEFED',
+              border: '#E9E9E7',
+              text: '#37352F',
+              muted: '#787774',
+              darkBg: '#191919',
+              darkSidebar: '#202020',
+              darkHover: '#2C2C2C',
+              darkBorder: '#2F2F2F',
+              darkText: '#D4D4D4',
+              darkMuted: '#9B9B9B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* contenteditable プレースホルダー */
+    [contenteditable="true"]:empty:before {
+      content: attr(data-placeholder);
+      color: #9B9A97;
+      pointer-events: none;
+      display: block;
+    }
+    .dark [contenteditable="true"]:empty:before {
+      color: #5A5A5A;
+    }
+    [contenteditable="true"]:focus {
+      outline: none;
+    }
+
+    /* ドラッグ＆ドロップ視覚効果 */
+    .block-row.dragging { opacity: 0.4; }
+    .block-row.drag-over-top { border-top: 2px solid #2383E2; }
+    .block-row.drag-over-bottom { border-bottom: 2px solid #2383E2; }
+
+    /* スクロールバー */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(155, 155, 155, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(155, 155, 155, 0.55); }
+
+    /* A4印刷用スタイル（飼い主向けインフォーム資料専用） */
+    #print-area { display: none; }
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 15mm 16mm;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      #print-area, #print-area * {
+        visibility: visible !important;
+      }
+      #print-area {
+        display: block !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        background: #FFFFFF !important;
+        color: #1F2937 !important;
+        font-family: 'Noto Sans JP', sans-serif !important;
+        line-height: 1.7 !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:Inter, "Noto Sans JP", sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:"JetBrains Mono", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.inset-y-0{top:0px;bottom:0px}.bottom-20{bottom:5rem}.bottom-5{bottom:1.25rem}.left-0{left:0px}.left-2\.5{left:0.625rem}.left-3{left:0.75rem}.left-5{left:1.25rem}.right-1{right:0.25rem}.right-4{right:1rem}.right-5{right:1.25rem}.top-0{top:0px}.top-1{top:0.25rem}.top-2\.5{top:0.625rem}.z-10{z-index:10}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.my-1{margin-top:0.25rem;margin-bottom:0.25rem}.mx-auto{margin-left:auto;margin-right:auto}.mb-2{margin-bottom:0.5rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mb-0\.5{margin-bottom:0.125rem}.mb-2\.5{margin-bottom:0.625rem}.mb-3{margin-bottom:0.75rem}.mb-5{margin-bottom:1.25rem}.mb-6{margin-bottom:1.5rem}.ml-1{margin-left:0.25rem}.mt-10{margin-top:2.5rem}.mt-2{margin-top:0.5rem}.mt-2\.5{margin-top:0.625rem}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.ml-0\.5{margin-left:0.125rem}.mt-1\.5{margin-top:0.375rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-12{height:3rem}.h-2{height:0.5rem}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-full{height:100%}.h-screen{height:100vh}.h-1\.5{height:0.375rem}.h-16{height:4rem}.h-7{height:1.75rem}.max-h-32{max-height:8rem}.max-h-80{max-height:20rem}.max-h-96{max-height:24rem}.max-h-\[75vh\]{max-height:75vh}.max-h-\[80vh\]{max-height:80vh}.max-h-\[85vh\]{max-height:85vh}.max-h-\[90vh\]{max-height:90vh}.min-h-\[180px\]{min-height:180px}.w-2{width:0.5rem}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-44{width:11rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-64{width:16rem}.w-72{width:18rem}.w-\[92vw\]{width:92vw}.w-full{width:100%}.w-screen{width:100vw}.w-1\.5{width:0.375rem}.w-7{width:1.75rem}.w-9{width:2.25rem}.min-w-0{min-width:0px}.max-w-lg{max-width:32rem}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.max-w-3xl{max-width:48rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-full{--tw-translate-x:-100%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.cursor-grab{cursor:grab}.cursor-text{cursor:text}.select-none{-webkit-user-select:none;user-select:none}.select-all{-webkit-user-select:all;user-select:all}.resize-none{resize:none}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-0\.5{gap:0.125rem}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-3\.5{gap:0.875rem}.space-y-0\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.125rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.125rem * var(--tw-space-y-reverse))}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-nowrap{white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.break-words{overflow-wrap:break-word}.rounded{border-radius:0.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-b-2{border-bottom-width:2px}.border-dashed{border-style:dashed}.border-none{border-style:none}.border-blue-400\/60{border-color:rgb(96 165 250 / 0.6)}.border-gray-300{--tw-border-opacity:1;border-color:rgb(209 213 219 / var(--tw-border-opacity, 1))}.border-notion-border{--tw-border-opacity:1;border-color:rgb(233 233 231 / var(--tw-border-opacity, 1))}.border-notion-border\/60{border-color:rgb(233 233 231 / 0.6)}.border-blue-200{--tw-border-opacity:1;border-color:rgb(191 219 254 / var(--tw-border-opacity, 1))}.border-blue-600{--tw-border-opacity:1;border-color:rgb(37 99 235 / var(--tw-border-opacity, 1))}.border-transparent{border-color:transparent}.bg-amber-100{--tw-bg-opacity:1;background-color:rgb(254 243 199 / var(--tw-bg-opacity, 1))}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36 / var(--tw-bg-opacity, 1))}.bg-black\/40{background-color:rgb(0 0 0 / 0.4)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.bg-blue-600{--tw-bg-opacity:1;background-color:rgb(37 99 235 / var(--tw-bg-opacity, 1))}.bg-emerald-50\/80{background-color:rgb(236 253 245 / 0.8)}.bg-emerald-600{--tw-bg-opacity:1;background-color:rgb(5 150 105 / var(--tw-bg-opacity, 1))}.bg-gray-900{--tw-bg-opacity:1;background-color:rgb(17 24 39 / var(--tw-bg-opacity, 1))}.bg-notion-bg{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-notion-hover{--tw-bg-opacity:1;background-color:rgb(239 239 237 / var(--tw-bg-opacity, 1))}.bg-notion-sidebar{--tw-bg-opacity:1;background-color:rgb(247 247 245 / var(--tw-bg-opacity, 1))}.bg-notion-sidebar\/50{background-color:rgb(247 247 245 / 0.5)}.bg-red-600{--tw-bg-opacity:1;background-color:rgb(220 38 38 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-blue-100{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.bg-blue-50\/70{background-color:rgb(239 246 255 / 0.7)}.bg-notion-text{--tw-bg-opacity:1;background-color:rgb(55 53 47 / var(--tw-bg-opacity, 1))}.bg-transparent{background-color:transparent}.bg-teal-100{--tw-bg-opacity:1;background-color:rgb(204 251 241 / var(--tw-bg-opacity, 1))}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-blue-600{--tw-gradient-from:#2563eb var(--tw-gradient-from-position);--tw-gradient-to:rgb(37 99 235 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-teal-500{--tw-gradient-from:#14b8a6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(20 184 166 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.to-blue-600{--tw-gradient-to:#2563eb var(--tw-gradient-to-position)}.to-indigo-600{--tw-gradient-to:#4f46e5 var(--tw-gradient-to-position)}.p-1{padding:0.25rem}.p-1\.5{padding:0.375rem}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.p-8{padding:2rem}.p-0\.5{padding:0.125rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-4{padding-top:1rem;padding-bottom:1rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pb-2{padding-bottom:0.5rem}.pb-4{padding-bottom:1rem}.pl-8{padding-left:2rem}.pl-9{padding-left:2.25rem}.pr-3{padding-right:0.75rem}.pt-2{padding-top:0.5rem}.pt-3{padding-top:0.75rem}.pb-28{padding-bottom:7rem}.pl-10{padding-left:2.5rem}.pt-1{padding-top:0.25rem}.pt-6{padding-top:1.5rem}.text-left{text-align:left}.text-center{text-align:center}.font-mono{font-family:"JetBrains Mono", monospace}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-2xl{font-size:1.5rem;line-height:2rem}.text-\[9px\]{font-size:9px}.text-lg{font-size:1.125rem;line-height:1.75rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.font-normal{font-weight:400}.uppercase{text-transform:uppercase}.leading-relaxed{line-height:1.625}.leading-none{line-height:1}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14 / var(--tw-text-opacity, 1))}.text-blue-500{--tw-text-opacity:1;color:rgb(59 130 246 / var(--tw-text-opacity, 1))}.text-emerald-800{--tw-text-opacity:1;color:rgb(6 95 70 / var(--tw-text-opacity, 1))}.text-notion-muted{--tw-text-opacity:1;color:rgb(120 119 116 / var(--tw-text-opacity, 1))}.text-notion-text{--tw-text-opacity:1;color:rgb(55 53 47 / var(--tw-text-opacity, 1))}.text-red-600{--tw-text-opacity:1;color:rgb(220 38 38 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-blue-600{--tw-text-opacity:1;color:rgb(37 99 235 / var(--tw-text-opacity, 1))}.text-blue-700{--tw-text-opacity:1;color:rgb(29 78 216 / var(--tw-text-opacity, 1))}.text-transparent{color:transparent}.text-teal-800{--tw-text-opacity:1;color:rgb(17 94 89 / var(--tw-text-opacity, 1))}.line-through{-webkit-text-decoration-line:line-through;text-decoration-line:line-through}.accent-emerald-600{accent-color:#059669}.accent-blue-600{accent-color:#2563eb}.opacity-85{opacity:0.85}.opacity-0{opacity:0}.opacity-40{opacity:0.4}.opacity-60{opacity:0.6}.opacity-70{opacity:0.7}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-opacity{transition-property:opacity;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-200{transition-duration:200ms}.focus-within\:opacity-100:focus-within{opacity:1}.hover\:border-blue-400:hover{--tw-border-opacity:1;border-color:rgb(96 165 250 / var(--tw-border-opacity, 1))}.hover\:border-blue-500:hover{--tw-border-opacity:1;border-color:rgb(59 130 246 / var(--tw-border-opacity, 1))}.hover\:bg-blue-50:hover{--tw-bg-opacity:1;background-color:rgb(239 246 255 / var(--tw-bg-opacity, 1))}.hover\:bg-blue-50\/40:hover{background-color:rgb(239 246 255 / 0.4)}.hover\:bg-blue-700:hover{--tw-bg-opacity:1;background-color:rgb(29 78 216 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-700:hover{--tw-bg-opacity:1;background-color:rgb(4 120 87 / var(--tw-bg-opacity, 1))}.hover\:bg-gray-50:hover{--tw-bg-opacity:1;background-color:rgb(249 250 251 / var(--tw-bg-opacity, 1))}.hover\:bg-notion-hover:hover{--tw-bg-opacity:1;background-color:rgb(239 239 237 / var(--tw-bg-opacity, 1))}.hover\:bg-red-50:hover{--tw-bg-opacity:1;background-color:rgb(254 242 242 / var(--tw-bg-opacity, 1))}.hover\:bg-red-700:hover{--tw-bg-opacity:1;background-color:rgb(185 28 28 / var(--tw-bg-opacity, 1))}.hover\:bg-white\/20:hover{background-color:rgb(255 255 255 / 0.2)}.hover\:bg-notion-hover\/60:hover{background-color:rgb(239 239 237 / 0.6)}.hover\:from-blue-700:hover{--tw-gradient-from:#1d4ed8 var(--tw-gradient-from-position);--tw-gradient-to:rgb(29 78 216 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:to-indigo-700:hover{--tw-gradient-to:#4338ca var(--tw-gradient-to-position)}.hover\:text-notion-text:hover{--tw-text-opacity:1;color:rgb(55 53 47 / var(--tw-text-opacity, 1))}.hover\:text-blue-500:hover{--tw-text-opacity:1;color:rgb(59 130 246 / var(--tw-text-opacity, 1))}.hover\:text-notion-muted\/60:hover{color:rgb(120 119 116 / 0.6)}.hover\:text-red-500:hover{--tw-text-opacity:1;color:rgb(239 68 68 / var(--tw-text-opacity, 1))}.hover\:underline:hover{-webkit-text-decoration-line:underline;text-decoration-line:underline}.hover\:opacity-90:hover{opacity:0.9}.hover\:opacity-100:hover{opacity:1}.hover\:shadow-2xl:hover{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.focus\:ring-2:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}.focus\:ring-blue-500:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(59 130 246 / var(--tw-ring-opacity, 1))}.disabled\:opacity-40:disabled{opacity:0.4}.disabled\:opacity-50:disabled{opacity:0.5}.group:hover .group-hover\:opacity-100{opacity:1}.dark\:border-blue-500\/40:is(.dark *){border-color:rgb(59 130 246 / 0.4)}.dark\:border-gray-600:is(.dark *){--tw-border-opacity:1;border-color:rgb(75 85 99 / var(--tw-border-opacity, 1))}.dark\:border-notion-darkBorder:is(.dark *){--tw-border-opacity:1;border-color:rgb(47 47 47 / var(--tw-border-opacity, 1))}.dark\:border-notion-darkBorder\/60:is(.dark *){border-color:rgb(47 47 47 / 0.6)}.dark\:border-blue-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(30 64 175 / var(--tw-border-opacity, 1))}.dark\:bg-\[\#202020\]:is(.dark *){--tw-bg-opacity:1;background-color:rgb(32 32 32 / var(--tw-bg-opacity, 1))}.dark\:bg-\[\#222222\]:is(.dark *){--tw-bg-opacity:1;background-color:rgb(34 34 34 / var(--tw-bg-opacity, 1))}.dark\:bg-\[\#222\]:is(.dark *){--tw-bg-opacity:1;background-color:rgb(34 34 34 / var(--tw-bg-opacity, 1))}.dark\:bg-\[\#252525\]:is(.dark *){--tw-bg-opacity:1;background-color:rgb(37 37 37 / var(--tw-bg-opacity, 1))}.dark\:bg-\[\#2A2A2A\]:is(.dark *){--tw-bg-opacity:1;background-color:rgb(42 42 42 / var(--tw-bg-opacity, 1))}.dark\:bg-amber-900\/40:is(.dark *){background-color:rgb(120 53 15 / 0.4)}.dark\:bg-emerald-950\/30:is(.dark *){background-color:rgb(2 44 34 / 0.3)}.dark\:bg-notion-darkBg:is(.dark *){--tw-bg-opacity:1;background-color:rgb(25 25 25 / var(--tw-bg-opacity, 1))}.dark\:bg-notion-darkBg\/50:is(.dark *){background-color:rgb(25 25 25 / 0.5)}.dark\:bg-notion-darkHover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(44 44 44 / var(--tw-bg-opacity, 1))}.dark\:bg-notion-darkSidebar:is(.dark *){--tw-bg-opacity:1;background-color:rgb(32 32 32 / var(--tw-bg-opacity, 1))}.dark\:bg-white:is(.dark *){--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.dark\:bg-blue-900\/40:is(.dark *){background-color:rgb(30 58 138 / 0.4)}.dark\:bg-blue-950\/30:is(.dark *){background-color:rgb(23 37 84 / 0.3)}.dark\:bg-notion-darkText:is(.dark *){--tw-bg-opacity:1;background-color:rgb(212 212 212 / var(--tw-bg-opacity, 1))}.dark\:bg-teal-900\/40:is(.dark *){background-color:rgb(19 78 74 / 0.4)}.dark\:text-amber-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.dark\:text-emerald-300:is(.dark *){--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.dark\:text-gray-900:is(.dark *){--tw-text-opacity:1;color:rgb(17 24 39 / var(--tw-text-opacity, 1))}.dark\:text-notion-darkText:is(.dark *){--tw-text-opacity:1;color:rgb(212 212 212 / var(--tw-text-opacity, 1))}.dark\:text-red-400:is(.dark *){--tw-text-opacity:1;color:rgb(248 113 113 / var(--tw-text-opacity, 1))}.dark\:text-blue-300:is(.dark *){--tw-text-opacity:1;color:rgb(147 197 253 / var(--tw-text-opacity, 1))}.dark\:text-blue-400:is(.dark *){--tw-text-opacity:1;color:rgb(96 165 250 / var(--tw-text-opacity, 1))}.dark\:text-white:is(.dark *){--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.dark\:text-teal-300:is(.dark *){--tw-text-opacity:1;color:rgb(94 234 212 / var(--tw-text-opacity, 1))}.dark\:hover\:bg-\[\#333\]:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(51 51 51 / var(--tw-bg-opacity, 1))}.dark\:hover\:bg-blue-900\/30:hover:is(.dark *){background-color:rgb(30 58 138 / 0.3)}.dark\:hover\:bg-blue-950\/20:hover:is(.dark *){background-color:rgb(23 37 84 / 0.2)}.dark\:hover\:bg-notion-darkHover:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(44 44 44 / var(--tw-bg-opacity, 1))}.dark\:hover\:bg-red-900\/30:hover:is(.dark *){background-color:rgb(127 29 29 / 0.3)}.dark\:hover\:bg-notion-darkHover\/60:hover:is(.dark *){background-color:rgb(44 44 44 / 0.6)}.dark\:hover\:text-notion-darkText:hover:is(.dark *){--tw-text-opacity:1;color:rgb(212 212 212 / var(--tw-text-opacity, 1))}@media (min-width: 640px){.sm\:right-5{right:1.25rem}.sm\:col-span-2{grid-column:span 2 / span 2}.sm\:inline{display:inline}.sm\:w-96{width:24rem}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:px-10{padding-left:2.5rem;padding-right:2.5rem}.sm\:py-10{padding-top:2.5rem;padding-bottom:2.5rem}.sm\:text-4xl{font-size:2.25rem;line-height:2.5rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}}@media (min-width: 768px){.md\:static{position:static}.md\:block{display:block}.md\:flex{display:flex}.md\:hidden{display:none}.md\:w-80{width:20rem}.md\:translate-x-0{--tw-translate-x:0px;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.md\:flex-row{flex-direction:row}}@media (min-width: 1024px){.lg\:px-16{padding-left:4rem;padding-right:4rem}}</style><style id="googleidentityservice_button_styles">.qJTHM{-moz-user-select:none;-webkit-user-select:none;-ms-user-select:none;color:#202124;direction:ltr;-webkit-touch-callout:none;font-family:Roboto-Regular,arial,sans-serif;-webkit-font-smoothing:antialiased;font-weight:400;margin:0;overflow:hidden;-webkit-text-size-adjust:100%}.ynRLnc{left:-9999px;position:absolute;top:-9999px}.L6cTce{display:none}.bltWBb{overflow-wrap:break-word;word-break:break-word}.hSRGPd{color:#1a73e8;cursor:pointer;font-weight:500;text-decoration:none}.Bz112c-W3lGp{height:16px;width:16px}.Bz112c-E3DyYd{height:20px;width:20px}.Bz112c-r9oPif{height:24px;width:24px}.Bz112c-u2z5K{height:36px;width:36px}.Bz112c-uaxL4e{border-radius:10px}.LgbsSe-Bz112c{display:block}.S9gUrf-YoZ4jf{border:none;margin:0;padding:0}.S9gUrf-YoZ4jf *{border:none;margin:0;padding:0}.fFW7wc-ibnC6b>.aZ2wEe>div{border-color:#4285f4}.P1ekSe-ZMv3u{transition:height .2s linear}.P1ekSe-ZMv3u>div:first-child{background-color:#1a73e8!important;transition:width .3s linear}.P1ekSe-ZMv3u>div:nth-child(2){background-image:linear-gradient(90deg,rgba(255,255,255,.7),rgba(255,255,255,.7)),linear-gradient(90deg,#1a73e8,#1a73e8)!important}.P1ekSe-ZMv3u>div:nth-child(3){background-image:linear-gradient(90deg,rgba(255,255,255,.7),rgba(255,255,255,.7)),linear-gradient(90deg,#1a73e8,#1a73e8)!important}.haAclf{display:inline-block}.nsm7Bb-HzV7m-LgbsSe{border-radius:4px;box-sizing:border-box;transition:background-color .218s,border-color .218s;-moz-user-select:none;-webkit-user-select:none;-ms-user-select:none;-webkit-appearance:none;background-color:#fff;background-image:none;border:1px solid #dadce0;color:#3c4043;cursor:pointer;font-family:Google Sans,arial,sans-serif;font-size:.875rem;height:40px;letter-spacing:.25px;outline:none;overflow:hidden;padding:0 12px;position:relative;text-align:center;vertical-align:middle;white-space:nowrap;width:auto}.nsm7Bb-HzV7m-LgbsSe.TzA9Ye-LgbsSe{font-size:14px}@media screen and (-ms-high-contrast:active){.nsm7Bb-HzV7m-LgbsSe{border:2px solid windowText;color:windowText}}@media screen and (preferes-contrast:more){.nsm7Bb-HzV7m-LgbsSe{color:#000}}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe{font-size:.875rem;height:32px;letter-spacing:.25px;padding:0 10px}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe.TzA9Ye-LgbsSe{font-size:14px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe{font-size:.6875rem;height:20px;letter-spacing:.3px;padding:0 8px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe.TzA9Ye-LgbsSe{font-size:11px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe{padding:0;width:40px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe.pSzOP-SxQuSe{width:32px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe.purZT-SxQuSe{width:20px}.nsm7Bb-HzV7m-LgbsSe.JGcpL-RbRzK{border-radius:20px}.nsm7Bb-HzV7m-LgbsSe.JGcpL-RbRzK.pSzOP-SxQuSe{border-radius:16px}.nsm7Bb-HzV7m-LgbsSe.JGcpL-RbRzK.purZT-SxQuSe{border-radius:10px}.nsm7Bb-HzV7m-LgbsSe.i5vt6e-to915-Ia7Qfc{border:1px solid #8e918f;background-color:#131314;color:#e3e3e3}.nsm7Bb-HzV7m-LgbsSe.MFS4be-Ia7Qfc{border:none;color:#fff}.nsm7Bb-HzV7m-LgbsSe.MFS4be-v3pZbf-Ia7Qfc{background-color:#1a73e8}.nsm7Bb-HzV7m-LgbsSe.MFS4be-JaPV2b-Ia7Qfc{background-color:#202124;color:#e8eaed}@media screen and (prefers-contrast:more){.nsm7Bb-HzV7m-LgbsSe.MFS4be-JaPV2b-Ia7Qfc{color:#fff}}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{height:18px;margin-right:8px;min-width:18px;width:18px}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{height:14px;min-width:14px;width:14px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{height:10px;min-width:10px;width:10px}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-Bz112c{margin-left:8px;margin-right:-4px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{margin:0;padding:10px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe.pSzOP-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{padding:8px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe.purZT-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{padding:4px}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-top-left-radius:3px;border-bottom-left-radius:3px;display:flex;justify-content:center;align-items:center;background-color:#fff;height:36px;margin-left:-10px;margin-right:12px;min-width:36px;width:36px}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf .nsm7Bb-HzV7m-LgbsSe-Bz112c,.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf .nsm7Bb-HzV7m-LgbsSe-Bz112c{margin:0;padding:0}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{height:28px;margin-left:-8px;margin-right:10px;min-width:28px;width:28px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{height:16px;margin-left:-6px;margin-right:8px;min-width:16px;width:16px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:3px;margin-left:2px;margin-right:0;padding:0}.nsm7Bb-HzV7m-LgbsSe.JGcpL-RbRzK .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:18px}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe.JGcpL-RbRzK .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:14px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe.JGcpL-RbRzK .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:8px}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-bN97Pc-sM5MNb{display:flex;align-items:center;flex-direction:row;justify-content:space-between;flex-wrap:nowrap;height:100%;position:relative;width:100%}.nsm7Bb-HzV7m-LgbsSe .oXtfBe-l4eHX{justify-content:center}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-BPrWId{flex-grow:1;font-family:Google Sans,arial,sans-serif;font-weight:500;overflow:hidden;text-overflow:ellipsis;vertical-align:top}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe .nsm7Bb-HzV7m-LgbsSe-BPrWId{font-weight:300}.nsm7Bb-HzV7m-LgbsSe .oXtfBe-l4eHX .nsm7Bb-HzV7m-LgbsSe-BPrWId{flex-grow:0}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-MJoBVe{transition:background-color .218s;bottom:0;left:0;position:absolute;right:0;top:0}.nsm7Bb-HzV7m-LgbsSe:focus,.nsm7Bb-HzV7m-LgbsSe:hover{box-shadow:none;border-color:rgb(210,227,252);outline:none}.nsm7Bb-HzV7m-LgbsSe:focus-within{outline:2px solid #00639b;border-color:transparent}.nsm7Bb-HzV7m-LgbsSe:hover .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(66,133,244,.08)}.nsm7Bb-HzV7m-LgbsSe:active .nsm7Bb-HzV7m-LgbsSe-MJoBVe,.nsm7Bb-HzV7m-LgbsSe:focus .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(66,133,244,.1)}.nsm7Bb-HzV7m-LgbsSe.i5vt6e-to915-Ia7Qfc:hover .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(255,255,255,.08)}.nsm7Bb-HzV7m-LgbsSe.i5vt6e-to915-Ia7Qfc:active .nsm7Bb-HzV7m-LgbsSe-MJoBVe,.nsm7Bb-HzV7m-LgbsSe.i5vt6e-to915-Ia7Qfc:focus .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(255,255,255,.12)}.nsm7Bb-HzV7m-LgbsSe.MFS4be-Ia7Qfc:hover .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(255,255,255,.24)}.nsm7Bb-HzV7m-LgbsSe.MFS4be-Ia7Qfc:active .nsm7Bb-HzV7m-LgbsSe-MJoBVe,.nsm7Bb-HzV7m-LgbsSe.MFS4be-Ia7Qfc:focus .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(255,255,255,.32)}.nsm7Bb-HzV7m-LgbsSe .n1UuX-DkfjY{border-radius:50%;display:flex;height:20px;margin-left:-4px;margin-right:8px;min-width:20px;width:20px}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId{font-family:Roboto;font-size:12px;text-align:left}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff .fmcmS,.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .ssJRIf{overflow:hidden;text-overflow:ellipsis}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff{display:flex;align-items:center;color:#5f6368;fill:#5f6368;font-size:11px;font-weight:400}.nsm7Bb-HzV7m-LgbsSe.jVeSEe.i5vt6e-to915-Ia7Qfc .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff{color:#c4c7c5;fill:#c4c7c5}.nsm7Bb-HzV7m-LgbsSe.jVeSEe.MFS4be-Ia7Qfc .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff{color:#e8eaed;fill:#e8eaed}@media screen and (prefers-contrast:more){.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff,.nsm7Bb-HzV7m-LgbsSe.jVeSEe.MFS4be-Ia7Qfc .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff{color:#000;fill:#000}}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff .Bz112c{height:18px;margin:-3px -3px -3px 2px;min-width:18px;width:18px}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-top-left-radius:0;border-bottom-left-radius:0;border-top-right-radius:3px;border-bottom-right-radius:3px;margin-left:12px;margin-right:-10px}.nsm7Bb-HzV7m-LgbsSe.jVeSEe.JGcpL-RbRzK .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:18px}.L5Fo6c-sM5MNb{border:0;display:block;left:0;position:relative;top:0}.L5Fo6c-bF1uUb{border-radius:4px;bottom:0;cursor:pointer;left:0;position:absolute;right:0;top:0}.L5Fo6c-bF1uUb:focus{border:none;outline:none}sentinel{}</style></head>
+
+<body class="bg-notion-bg dark:bg-notion-darkBg text-notion-text dark:text-notion-darkText h-screen w-screen overflow-hidden flex flex-col md:flex-row transition-colors duration-200">
+
+  <!-- ==================== モバイル用 固定グローバル検索ヘッダー ==================== -->
+  <div class="md:hidden sticky top-0 z-30 bg-notion-bg dark:bg-notion-darkBg border-b border-notion-border dark:border-notion-darkBorder px-3 py-2 flex items-center gap-2 shrink-0">
+    <button onclick="toggleSidebar(true)" class="p-2 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted shrink-0" aria-label="メニューを開く">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+    </button>
+    <div class="relative flex-1">
+      <svg class="w-4 h-4 absolute left-3 top-2.5 text-notion-muted pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+      <input id="mobile-search-input" type="text" placeholder="疾患・症例・論文を検索..." oninput="handleGlobalSearch(this.value, 'mobile')" onfocus="handleGlobalSearch(this.value, 'mobile')" class="w-full pl-9 pr-3 py-2 text-xs bg-notion-sidebar dark:bg-notion-darkSidebar border border-notion-border dark:border-notion-darkBorder rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+    </div>
+    <button onclick="openSettingsModal()" class="p-2 rounded-lg border border-notion-border dark:border-notion-darkBorder shrink-0 relative" title="Google Drive / 設定">
+      <svg class="w-4 h-4 text-blue-500" viewBox="0 0 24 24" fill="currentColor"><path d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5L7.71 3.5zm1.72 0l6.55 11.5h6.87L16.29 3.5H9.43zm6.26 12.5H2.83l3.43 6h12.86l3.43-6h-6.86z"></path></svg>
+      <span id="mobile-drive-dot" class="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400"></span>
+    </button>
+  </div>
+
+  <!-- モバイル用 サイドバー背景 -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/40 z-40 md:hidden hidden"></div>
+
+  <!-- ==================== 左サイドバー ==================== -->
+  <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-50 w-72 bg-notion-sidebar dark:bg-notion-darkSidebar border-r border-notion-border dark:border-notion-darkBorder flex flex-col transition-transform duration-200 transform md:translate-x-0 shrink-0 -translate-x-full">
+    <!-- ワークスペースヘッダー -->
+    <div class="h-12 px-3 flex items-center justify-between border-b border-notion-border/60 dark:border-notion-darkBorder/60 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-teal-500 to-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-xs shrink-0">🐾</div>
+        <span class="font-bold text-sm truncate tracking-tight">VetDriveNote</span>
+      </div>
+      <div class="flex items-center gap-1">
+        <button onclick="toggleDarkMode()" title="ライト/ダークモード切替" class="p-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted">
+          <svg id="theme-icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+          <svg id="theme-icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+        </button>
+        <button onclick="toggleSidebar(false)" title="サイドバーを閉じる" class="p-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted md:hidden">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- PC用 グローバル検索ボックス -->
+    <div class="p-2.5 hidden md:block relative">
+      <div class="relative flex items-center">
+        <svg class="w-3.5 h-3.5 absolute left-2.5 text-notion-muted pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <input id="desktop-search-input" type="text" placeholder="疾患・症例・論文を検索..." oninput="handleGlobalSearch(this.value, 'desktop')" onfocus="handleGlobalSearch(this.value, 'desktop')" class="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+    </div>
+
+    <!-- 3つのデータベース切替タブ -->
+    <div class="px-2.5 pb-2 grid grid-cols-3 gap-1 shrink-0">
+      <button onclick="switchSection('diseases')" id="nav-tab-diseases" class="py-1.5 px-1 rounded-lg text-xs font-medium flex flex-col items-center gap-0.5 text-notion-muted hover:bg-notion-hover dark:hover:bg-notion-darkHover">
+        <span>🩺</span><span>疾患</span>
+      </button>
+      <button onclick="switchSection('cases')" id="nav-tab-cases" class="py-1.5 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-0.5 bg-white dark:bg-notion-darkBg text-blue-600 dark:text-blue-400 shadow-xs border border-notion-border dark:border-notion-darkBorder">
+        <span>🐶</span><span>症例</span>
+      </button>
+      <button onclick="switchSection('references')" id="nav-tab-references" class="py-1.5 px-1 rounded-lg text-xs font-medium flex flex-col items-center gap-0.5 text-notion-muted hover:bg-notion-hover dark:hover:bg-notion-darkHover">
+        <span>📚</span><span>参考文献</span>
+      </button>
+    </div>
+
+    <!-- サイドバーリスト領域 -->
+    <div id="sidebar-list-container" class="flex-1 overflow-y-auto px-2 pb-4 space-y-1"><div class="mb-2 px-1"><button onclick="createCase()" class="w-full py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">+ 新規症例を登録</button></div><div class="group flex items-center justify-between px-2.5 py-2 rounded-lg cursor-pointer text-xs transition-colors bg-notion-hover dark:bg-notion-darkHover font-semibold text-notion-text dark:text-white">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 truncate">
+                <span>🐶</span>
+                <span class="truncate">モカ</span>
+                <span class="text-[10px] opacity-70 truncate">トイ・プードル</span>
+              </div>
+            </div>
+            <button onclick="event.stopPropagation(); confirmDeleteItem('cases', 'case_01')" class="opacity-0 group-hover:opacity-100 p-0.5 hover:text-red-500" title="削除">🗑️</button>
+          </div><div class="group flex items-center justify-between px-2.5 py-2 rounded-lg cursor-pointer text-xs transition-colors text-notion-muted hover:bg-notion-hover/60 dark:hover:bg-notion-darkHover/60">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 truncate">
+                <span>🐶</span>
+                <span class="truncate">シロ</span>
+                <span class="text-[10px] opacity-70 truncate">日本猫（白）</span>
+              </div>
+            </div>
+            <button onclick="event.stopPropagation(); confirmDeleteItem('cases', 'case_02')" class="opacity-0 group-hover:opacity-100 p-0.5 hover:text-red-500" title="削除">🗑️</button>
+          </div></div>
+
+    <!-- サイドバー下部メニュー -->
+    <div class="p-2 border-t border-notion-border dark:border-notion-darkBorder space-y-1 shrink-0">
+      <button onclick="openNotionImportModal()" class="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted hover:text-notion-text dark:hover:text-notion-darkText transition-colors">
+        <span>📥</span><span>Notionからインポート</span>
+      </button>
+      <button onclick="openSettingsModal()" class="w-full flex items-center justify-between px-2.5 py-2 text-xs font-medium rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted hover:text-notion-text dark:hover:text-notion-darkText transition-colors">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-blue-500" viewBox="0 0 24 24" fill="currentColor"><path d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5L7.71 3.5zm1.72 0l6.55 11.5h6.87L16.29 3.5H9.43zm6.26 12.5H2.83l3.43 6h12.86l3.43-6h-6.86z"></path></svg>
+          <span>Google Drive / API設定</span>
+        </div>
+        <span id="sidebar-drive-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== グローバル検索結果ドロップダウン ==================== -->
+  <div id="global-search-results" class="hidden fixed z-50 bg-white dark:bg-[#252525] border border-notion-border dark:border-notion-darkBorder rounded-xl shadow-2xl max-h-96 overflow-y-auto p-2 w-[92vw] md:w-80">
+    <!-- JSで動的描画 -->
+  </div>
+
+  <!-- ==================== メインコンテンツエリア ==================== -->
+  <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-notion-bg dark:bg-notion-darkBg">
+    <!-- PC用 トップヘッダー -->
+    <header class="hidden md:flex h-12 px-4 items-center justify-between border-b border-notion-border/60 dark:border-notion-darkBorder/60 shrink-0">
+      <div id="header-breadcrumbs" class="flex items-center gap-1.5 text-xs text-notion-muted truncate"><span>🐶 症例</span><span class="opacity-40">/</span><span class="font-semibold text-notion-text dark:text-notion-darkText truncate">モカ</span></div>
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span id="save-status-text" class="text-[11px] text-notion-muted">ローカル保存済み (15:14)</span>
+        <button onclick="openSettingsModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-notion-border dark:border-notion-darkBorder hover:bg-notion-hover dark:hover:bg-notion-darkHover transition-colors">
+          <span id="header-drive-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="header-drive-label">Google Drive: 未連携</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- メインビュー描画コンテナ -->
+    <div id="main-workspace" class="flex-1 overflow-hidden flex flex-col"><div class="flex-1 overflow-y-auto px-4 sm:px-10 lg:px-16 py-6 sm:py-10">
+        <div class="max-w-3xl mx-auto pb-28">
+          <div class="flex items-center gap-2 text-xs text-notion-muted mb-2">
+            <span>🐶 症例シート</span>
+            <span>•</span>
+            <span id="case-age-badge" class="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-semibold">10歳7ヶ月</span>
+          </div>
+
+          <input type="text" value="モカ" placeholder="患畜の名前..." oninput="updateCaseField('case_01', 'name', this.value)" class="w-full text-2xl sm:text-4xl font-bold bg-transparent border-none focus:outline-none mb-5 tracking-tight">
+
+          <!-- 構造化プロパティカード -->
+          <div class="p-4 rounded-2xl bg-notion-sidebar dark:bg-notion-darkSidebar border border-notion-border dark:border-notion-darkBorder grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs mb-6">
+            <div>
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">種類（犬種 / 猫種）</label>
+              <input type="text" value="トイ・プードル" placeholder="例：トイ・プードル、日本猫" oninput="updateCaseField('case_01', 'species', this.value)" class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">生年月日（年齢自動計算）</label>
+              <input type="date" value="2016-05-12" onchange="updateCaseField('case_01', 'birthDate', this.value)" class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">性別（避妊・去勢）</label>
+              <select onchange="updateCaseField('case_01', 'sex', this.value)" class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+                <option value="オス">オス</option><option value="去勢オス">去勢オス</option><option value="メス">メス</option><option value="避妊メス" selected="">避妊メス</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">体重 (kg)</label>
+              <input type="number" step="0.05" value="3.4" placeholder="例：4.2" oninput="updateCaseField('case_01', 'weight', this.value)" class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+            </div>
+
+            <!-- 関連疾患（複数選択タグ） -->
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1.5">関連疾患（複数選択可・クリックで疾患ページへ移動）</label>
+              <div id="case-disease-tags" class="flex flex-wrap items-center gap-1.5"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 text-xs font-medium">
+          <button onclick="navigateTo('diseases', 'dis_mmvd')" class="hover:underline">🫀 僧帽弁閉鎖不全症 (MMVD)</button>
+          <button class="ml-0.5 opacity-60 hover:opacity-100" title="解除">×</button>
+        </span><select class="px-2 py-0.5 rounded-full text-xs bg-white dark:bg-notion-darkBg border border-dashed border-notion-border dark:border-notion-darkBorder text-notion-muted cursor-pointer"><option value="">+ 疾患を紐付け</option><option value="dis_scc">猫の皮膚扁平上皮癌 (SCC)</option><option value="dis_ckd">慢性腎臓病 (CKD)</option></select></div>
+            </div>
+
+            <!-- 主訴 -->
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">主訴</label>
+              <textarea rows="2" placeholder="来院時の主訴や症状..." oninput="updateCaseField('case_01', 'chiefComplaint', this.value)" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">健康診断で左心尖部にLevine 3/6の収縮期心雑音を聴取。発咳や運動不耐性はなし。</textarea>
+            </div>
+          </div>
+
+          <div class="text-xs font-bold text-notion-muted mb-2">検査結果・経過メモ（ブロックエディタ）</div>
+          <div id="case-blocks-container"><div class="block-row group relative flex items-start gap-1 py-0.5 rounded-lg" data-block-id="id_omd0z6ymxeava9s" draggable="true"><div class="flex items-center gap-0.5 pt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity select-none shrink-0 w-9 justify-end"><button type="button" class="block-plus-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-sm">+</button><button type="button" class="block-handle-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-xs cursor-grab">⋮⋮</button></div><div class="flex-1 min-w-0"><div class="flex items-start gap-2 w-full"><div contenteditable="true" data-block-id="id_omd0z6ymxeava9s" spellcheck="false" class="flex-1 min-w-0 break-words whitespace-pre-wrap leading-relaxed text-lg sm:text-xl font-bold mt-2.5 mb-0.5" data-placeholder="見出し 2">検査結果サマリー</div></div></div></div><div class="block-row group relative flex items-start gap-1 py-0.5 rounded-lg" data-block-id="id_j4upk7nmxeava9s" draggable="true"><div class="flex items-center gap-0.5 pt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity select-none shrink-0 w-9 justify-end"><button type="button" class="block-plus-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-sm">+</button><button type="button" class="block-handle-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-xs cursor-grab">⋮⋮</button></div><div class="flex-1 min-w-0"><div class="flex items-start gap-2 w-full"><span class="mt-2 w-1.5 h-1.5 rounded-full bg-notion-text dark:bg-notion-darkText shrink-0 ml-1"></span><div contenteditable="true" data-block-id="id_j4upk7nmxeava9s" spellcheck="false" class="flex-1 min-w-0 break-words whitespace-pre-wrap leading-relaxed text-sm" data-placeholder="テキストを入力、または '/' でコマンド...">胸部X線：VHS = 10.8、軽度の左房拡大所見あり。肺野クリア。</div></div></div></div><div class="block-row group relative flex items-start gap-1 py-0.5 rounded-lg" data-block-id="id_0dmtcszmxeava9s" draggable="true"><div class="flex items-center gap-0.5 pt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity select-none shrink-0 w-9 justify-end"><button type="button" class="block-plus-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-sm">+</button><button type="button" class="block-handle-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-xs cursor-grab">⋮⋮</button></div><div class="flex-1 min-w-0"><div class="flex items-start gap-2 w-full"><span class="mt-2 w-1.5 h-1.5 rounded-full bg-notion-text dark:bg-notion-darkText shrink-0 ml-1"></span><div contenteditable="true" data-block-id="id_0dmtcszmxeava9s" spellcheck="false" class="flex-1 min-w-0 break-words whitespace-pre-wrap leading-relaxed text-sm" data-placeholder="テキストを入力、または '/' でコマンド...">心エコー：LA/Ao = 1.72、LVIDDN = 1.78、MR Vmax = 5.4 m/s。</div></div></div></div><div class="block-row group relative flex items-start gap-1 py-0.5 rounded-lg" data-block-id="id_9hi0v8omxeava9s" draggable="true"><div class="flex items-center gap-0.5 pt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity select-none shrink-0 w-9 justify-end"><button type="button" class="block-plus-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-sm">+</button><button type="button" class="block-handle-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-xs cursor-grab">⋮⋮</button></div><div class="flex-1 min-w-0"><div class="flex items-start gap-2 w-full"><span class="mt-2 w-1.5 h-1.5 rounded-full bg-notion-text dark:bg-notion-darkText shrink-0 ml-1"></span><div contenteditable="true" data-block-id="id_9hi0v8omxeava9s" spellcheck="false" class="flex-1 min-w-0 break-words whitespace-pre-wrap leading-relaxed text-sm" data-placeholder="テキストを入力、または '/' でコマンド...">血液検査：BUN 18, Cre 0.8, SDMA 10（腎機能正常）。</div></div></div></div><div class="block-row group relative flex items-start gap-1 py-0.5 rounded-lg" data-block-id="id_4wwfehsmxeava9s" draggable="true"><div class="flex items-center gap-0.5 pt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity select-none shrink-0 w-9 justify-end"><button type="button" class="block-plus-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-sm">+</button><button type="button" class="block-handle-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-xs cursor-grab">⋮⋮</button></div><div class="flex-1 min-w-0"><div class="flex items-start gap-2 w-full"><div contenteditable="true" data-block-id="id_4wwfehsmxeava9s" spellcheck="false" class="flex-1 min-w-0 break-words whitespace-pre-wrap leading-relaxed text-lg sm:text-xl font-bold mt-2.5 mb-0.5" data-placeholder="見出し 2">方針・メモ</div></div></div></div><div class="block-row group relative flex items-start gap-1 py-0.5 rounded-lg" data-block-id="id_gepo396mxeava9s" draggable="true"><div class="flex items-center gap-0.5 pt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity select-none shrink-0 w-9 justify-end"><button type="button" class="block-plus-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-sm">+</button><button type="button" class="block-handle-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-xs cursor-grab">⋮⋮</button></div><div class="flex-1 min-w-0"><div class="flex items-start gap-2 w-full"><input type="checkbox" class="mt-1.5 w-4 h-4 accent-blue-600 cursor-pointer shrink-0"><div contenteditable="true" data-block-id="id_gepo396mxeava9s" spellcheck="false" class="flex-1 min-w-0 break-words whitespace-pre-wrap leading-relaxed text-sm line-through text-notion-muted" data-placeholder="ToDo...">ACVIM Stage B2と診断。ピモベンダン 0.25mg/kg BID 開始。</div></div></div></div><div class="block-row group relative flex items-start gap-1 py-0.5 rounded-lg" data-block-id="id_xvx1ao9mxeava9s" draggable="true"><div class="flex items-center gap-0.5 pt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity select-none shrink-0 w-9 justify-end"><button type="button" class="block-plus-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-sm">+</button><button type="button" class="block-handle-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-xs cursor-grab">⋮⋮</button></div><div class="flex-1 min-w-0"><div class="flex items-start gap-2 w-full"><input type="checkbox" class="mt-1.5 w-4 h-4 accent-blue-600 cursor-pointer shrink-0"><div contenteditable="true" data-block-id="id_xvx1ao9mxeava9s" spellcheck="false" class="flex-1 min-w-0 break-words whitespace-pre-wrap leading-relaxed text-sm " data-placeholder="ToDo...">3ヶ月後に再エコー・X線検査予定。</div></div></div></div><div class="block-row group relative flex items-start gap-1 py-0.5 rounded-lg" data-block-id="id_s3n9muamxeb1710" draggable="true"><div class="flex items-center gap-0.5 pt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity select-none shrink-0 w-9 justify-end"><button type="button" class="block-plus-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-sm">+</button><button type="button" class="block-handle-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-xs cursor-grab">⋮⋮</button></div><div class="flex-1 min-w-0"><div class="flex items-start gap-2 w-full"><div contenteditable="true" data-block-id="id_s3n9muamxeb1710" spellcheck="false" class="flex-1 min-w-0 break-words whitespace-pre-wrap leading-relaxed text-sm" data-placeholder="テキストを入力、または '/' でコマンド...">/</div></div></div></div><div class="h-16 cursor-text flex items-start pt-2 pl-10 text-xs text-transparent hover:text-notion-muted/60 select-none">+ クリックしてブロックを追加...</div></div>
+        </div>
+      </div></div>
+  </main>
+
+  <!-- ==================== 右下 Gemini 操作パネル（フローティングボタン＋ドロワー） ==================== -->
+  <button onclick="toggleGeminiDrawer()" id="gemini-fab" title="Gemini AIアシスタントを開く" class="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-xl hover:shadow-2xl transition-all text-xs font-semibold">
+    <span class="text-base">✨</span>
+    <span class="hidden sm:inline">Gemini AI操作</span>
+  </button>
+
+  <div id="gemini-drawer" class="hidden fixed bottom-20 right-4 sm:right-5 z-40 w-[92vw] sm:w-96 max-h-[75vh] bg-white dark:bg-[#222222] border border-notion-border dark:border-notion-darkBorder rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+    <!-- ドロワーヘッダー -->
+    <div class="px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2">
+        <span>✨</span>
+        <div>
+          <div class="font-bold text-xs">Gemini ブロック操作アシスタント</div>
+          <div class="text-[10px] opacity-85">現在のページを直接編集・テンプレート生成</div>
+        </div>
+      </div>
+      <button onclick="toggleGeminiDrawer(false)" class="p-1 rounded-lg hover:bg-white/20">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+      </button>
+    </div>
+
+    <!-- プライバシー保護トグル -->
+    <div class="px-4 py-2 bg-emerald-50/80 dark:bg-emerald-950/30 border-b border-notion-border dark:border-notion-darkBorder flex items-center justify-between shrink-0">
+      <label class="flex items-center gap-2 text-[11px] font-medium text-emerald-800 dark:text-emerald-300 cursor-pointer">
+        <input type="checkbox" id="gemini-privacy-toggle" checked="" onchange="togglePrivacyFilter(this.checked)" class="w-3.5 h-3.5 accent-emerald-600 rounded">
+        <span>🛡️ 症例の個人情報（名前）を送信から除外</span>
+      </label>
+    </div>
+
+    <!-- チャット履歴 -->
+    <div id="gemini-chat-log" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs bg-notion-sidebar/50 dark:bg-notion-darkBg/50 min-h-[180px]">
+      <div class="bg-white dark:bg-[#2A2A2A] p-3 rounded-xl border border-notion-border dark:border-notion-darkBorder leading-relaxed">
+        現在開いているページのブロックを直接追加・整理できます。<br>
+        <span class="text-notion-muted text-[11px]">例：「飼い主向けインフォーム資料の『予後』を作成して」「現在のメモを3点に要約して追加して」「検査結果を箇条書きに整理して」</span>
+      </div>
+    </div>
+
+    <!-- クイックプロンプト -->
+    <div class="px-3 py-1.5 border-t border-notion-border dark:border-notion-darkBorder flex gap-1.5 overflow-x-auto shrink-0 bg-white dark:bg-[#222]">
+      <button onclick="setGeminiPrompt('現在のメモを3つの要点に要約してコールアウトブロックで追加して')" class="px-2 py-1 rounded-lg bg-notion-sidebar dark:bg-notion-darkHover text-[10px] whitespace-nowrap hover:bg-blue-50 dark:hover:bg-blue-900/30">📝 3点要約を追加</button>
+      <button onclick="setGeminiPrompt('この疾患の飼い主向けインフォーム資料（概要・必要検査・治療・予後）を分かりやすく作成して')" class="px-2 py-1 rounded-lg bg-notion-sidebar dark:bg-notion-darkHover text-[10px] whitespace-nowrap hover:bg-blue-50 dark:hover:bg-blue-900/30">🐾 インフォーム作成</button>
+      <button onclick="setGeminiPrompt('記載内容を箇条書きに整理して見やすくして')" class="px-2 py-1 rounded-lg bg-notion-sidebar dark:bg-notion-darkHover text-[10px] whitespace-nowrap hover:bg-blue-50 dark:hover:bg-blue-900/30">📋 箇条書き整理</button>
+    </div>
+
+    <!-- 入力欄 -->
+    <div class="p-2.5 border-t border-notion-border dark:border-notion-darkBorder flex items-end gap-2 bg-white dark:bg-[#222] shrink-0">
+      <textarea id="gemini-prompt-input" rows="2" placeholder="指示を入力（Enterで送信）..." onkeydown="handleGeminiKeydown(event)" class="flex-1 px-3 py-2 text-xs bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+      <button onclick="runGeminiAssistant()" id="gemini-send-btn" class="px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold shrink-0 transition-colors">
+        実行
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== スラッシュコマンド＆ブロック操作ポップアップ ==================== -->
+  <div id="slash-menu" class="fixed z-50 w-64 max-h-80 overflow-y-auto bg-white dark:bg-[#252525] border border-notion-border dark:border-notion-darkBorder rounded-xl shadow-2xl p-1.5" style="top: 182px; left: 56px;">
+    <div class="px-2 py-1 text-[11px] font-semibold text-notion-muted">ブロックタイプ</div>
+    <div id="slash-menu-items" class="space-y-0.5"><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">T</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">テキスト</div>
+            <div class="text-[10px] text-notion-muted truncate">通常の文章</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">H1</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">見出し 1</div>
+            <div class="text-[10px] text-notion-muted truncate">大見出し</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">H2</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">見出し 2</div>
+            <div class="text-[10px] text-notion-muted truncate">中見出し</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">H3</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">見出し 3</div>
+            <div class="text-[10px] text-notion-muted truncate">小見出し</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">•</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">箇条書き</div>
+            <div class="text-[10px] text-notion-muted truncate">シンプルなリスト</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">1.</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">番号付きリスト</div>
+            <div class="text-[10px] text-notion-muted truncate">順序付きリスト</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">☑</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">ToDoチェック</div>
+            <div class="text-[10px] text-notion-muted truncate">タスク管理</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">💡</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">コールアウト</div>
+            <div class="text-[10px] text-notion-muted truncate">重要メモを強調</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">❝</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">引用</div>
+            <div class="text-[10px] text-notion-muted truncate">ガイドライン引用など</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0"></div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">コード / 処方メモ</div>
+            <div class="text-[10px] text-notion-muted truncate">等幅フォント表示</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">—</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">区切り線</div>
+            <div class="text-[10px] text-notion-muted truncate">セクション分割</div>
+          </div>
+        </button><button type="button" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left">
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">🔗</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">ページリンク</div>
+            <div class="text-[10px] text-notion-muted truncate">他の疾患・症例・文献へリンク</div>
+          </div>
+        </button></div>
+  </div>
+
+  <div id="block-action-menu" class="hidden fixed z-50 w-44 bg-white dark:bg-[#252525] border border-notion-border dark:border-notion-darkBorder rounded-xl shadow-2xl p-1.5 text-xs">
+    <button onclick="blockMenuAction('up')" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left"><span>⬆️</span> 上へ移動</button>
+    <button onclick="blockMenuAction('down')" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left"><span>⬇️</span> 下へ移動</button>
+    <button onclick="blockMenuAction('duplicate')" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left"><span>📑</span> 複製</button>
+    <button onclick="blockMenuAction('convert')" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left"><span>🔄</span> タイプ変換</button>
+    <div class="my-1 border-t border-notion-border dark:border-notion-darkBorder"></div>
+    <button onclick="blockMenuAction('delete')" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400 text-left"><span>🗑️</span> 削除</button>
+  </div>
+
+  <!-- ==================== ページリンク選択モーダル ==================== -->
+  <div id="page-link-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#222] border border-notion-border dark:border-notion-darkBorder rounded-2xl shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-notion-border dark:border-notion-darkBorder flex items-center justify-between">
+        <h3 class="font-bold text-sm">🔗 リンク先ページを選択</h3>
+        <button onclick="closePageLinkModal()" class="p-1 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover">✕</button>
+      </div>
+      <div class="p-3 border-b border-notion-border dark:border-notion-darkBorder">
+        <input id="page-link-search" type="text" placeholder="疾患・症例・参考文献を検索..." oninput="renderPageLinkChoices(this.value)" class="w-full px-3 py-2 text-xs bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+      <div id="page-link-list" class="flex-1 overflow-y-auto p-2 space-y-1 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 診療科カテゴリ管理モーダル ==================== -->
+  <div id="dept-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#222] border border-notion-border dark:border-notion-darkBorder rounded-2xl shadow-2xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-notion-border dark:border-notion-darkBorder flex items-center justify-between">
+        <h3 class="font-bold text-sm">🏥 診療科カテゴリの管理</h3>
+        <button onclick="closeDeptModal()" class="p-1 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover">✕</button>
+      </div>
+      <div class="p-4 border-b border-notion-border dark:border-notion-darkBorder flex gap-2">
+        <input id="new-dept-name" type="text" placeholder="新しい診療科名（例：眼科、歯科）" class="flex-1 px-3 py-2 text-xs bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <button onclick="addDepartment()" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shrink-0">追加</button>
+      </div>
+      <div id="dept-list" class="flex-1 overflow-y-auto p-4 space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ==================== Google Drive / API設定モーダル ==================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#202020] border border-notion-border dark:border-notion-darkBorder rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="px-6 py-4 border-b border-notion-border dark:border-notion-darkBorder flex items-center justify-between sticky top-0 bg-white dark:bg-[#202020] z-10">
+        <h2 class="font-bold text-base flex items-center gap-2">
+          <svg class="w-5 h-5 text-blue-500" viewBox="0 0 24 24" fill="currentColor"><path d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5L7.71 3.5zm1.72 0l6.55 11.5h6.87L16.29 3.5H9.43zm6.26 12.5H2.83l3.43 6h12.86l3.43-6h-6.86z"></path></svg>
+          Google Drive 連携 &amp; API設定
+        </h2>
+        <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover">✕</button>
+      </div>
+
+      <div class="p-6 space-y-5 text-xs">
+        <!-- 接続ステータス -->
+        <div class="p-3.5 rounded-xl bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-notion-muted">Google Drive 同期ステータス</div>
+            <div id="modal-drive-status" class="font-bold text-sm mt-0.5">未連携（ローカル保存のみ）</div>
+            <div id="modal-drive-folder-info" class="text-[11px] text-notion-muted mt-0.5">専用フォルダ: VetDriveNote / vet_notes_db.json</div>
+          </div>
+          <span id="modal-status-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">オフライン</span>
+        </div>
+
+        <!-- 承認済みのJavaScript生成元 -->
+        <div class="space-y-1.5">
+          <label class="block font-semibold text-notion-muted">1. 承認済みの JavaScript 生成元（Google Cloud Consoleへ登録）</label>
+          <div class="flex gap-2">
+            <input id="current-origin-input" type="text" readonly="" class="flex-1 px-3 py-2 font-mono bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-lg select-all">
+            <button onclick="copyOriginUrl()" class="px-3 py-2 rounded-lg bg-notion-hover dark:bg-notion-darkHover font-medium shrink-0">コピー</button>
+          </div>
+        </div>
+
+        <!-- OAuthクライアントID -->
+        <div class="space-y-1.5">
+          <label class="block font-semibold text-notion-muted">2. Google Cloud OAuth 2.0 クライアント ID（drive.fileスコープ）</label>
+          <input id="google-client-id-input" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 font-mono bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <!-- Gemini APIキー -->
+        <div class="space-y-1.5">
+          <label class="block font-semibold text-notion-muted">3. Gemini API キー（任意：未入力時は環境組み込みキーを使用）</label>
+          <input id="gemini-api-key-input" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 font-mono bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <button onclick="saveApiSettings()" class="w-full py-2.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold hover:opacity-90 transition-opacity">
+          設定を保存
+        </button>
+
+        <!-- Googleログイン＆同期ボタン -->
+        <div class="space-y-2.5 pt-2 border-t border-notion-border dark:border-notion-darkBorder">
+          <button onclick="signInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl bg-white dark:bg-[#2A2A2A] border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-[#333] font-semibold flex items-center justify-center gap-2 shadow-xs">
+            <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"></path><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"></path><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"></path><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"></path></svg>
+            GoogleでログインしてDrive連携
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="uploadDbToDrive()" id="btn-drive-upload" disabled="" class="py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold">☁️ Driveへ保存</button>
+            <button onclick="downloadDbFromDrive()" id="btn-drive-download" disabled="" class="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-semibold">⬇️ Driveから復元</button>
+          </div>
+        </div>
+
+        <!-- エクスポート・バックアップ -->
+        <div class="pt-3 border-t border-notion-border dark:border-notion-darkBorder space-y-2">
+          <div class="font-semibold text-notion-muted">データ出力・バックアップ</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="exportAllJson()" class="py-2 px-2 rounded-xl border border-notion-border dark:border-notion-darkBorder hover:bg-notion-hover dark:hover:bg-notion-darkHover font-medium">📤 JSON出力</button>
+            <label class="py-2 px-2 rounded-xl border border-notion-border dark:border-notion-darkBorder hover:bg-notion-hover dark:hover:bg-notion-darkHover font-medium text-center cursor-pointer">
+              📥 JSON読込
+              <input type="file" accept=".json" onchange="importAllJson(event)" class="hidden">
+            </label>
+            <button onclick="exportAllMarkdown()" class="py-2 px-2 rounded-xl border border-notion-border dark:border-notion-darkBorder hover:bg-notion-hover dark:hover:bg-notion-darkHover font-medium">📝 MD出力</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Notionインポートモーダル ==================== -->
+  <div id="notion-import-modal" class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-[#202020] border border-notion-border dark:border-notion-darkBorder rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-base">📥 Notionからインポート</h2>
+        <button onclick="closeNotionImportModal()" class="p-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover">✕</button>
+      </div>
+      <p class="text-notion-muted leading-relaxed">
+        Notionの「Markdown &amp; CSV エクスポート（.zip）」または個別の <code>.md</code> / <code>.csv</code> / <code>.pdf</code> ファイルを読み込み、ブロックとして自動変換します。ZIP内のPDFも自動抽出されます。
+      </p>
+
+      <div class="space-y-1.5">
+        <label class="block font-semibold text-notion-muted">インポート先データベース</label>
+        <select id="notion-import-target" class="w-full px-3 py-2 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+          <option value="diseases">🩺 疾患（獣医師向け資料として取込）</option>
+          <option value="cases">🐶 症例（検査結果・メモとして取込）</option>
+          <option value="references">📚 参考文献（PDF・メモとして取込）</option>
+        </select>
+      </div>
+
+      <div id="notion-dropzone" onclick="document.getElementById('notion-file-input').click()" class="border-2 border-dashed border-blue-400/60 dark:border-blue-500/40 rounded-2xl p-8 text-center cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors">
+        <div class="text-3xl mb-2">📦</div>
+        <div class="font-semibold text-sm">ここにファイルをドラッグ＆ドロップ</div>
+        <div class="text-notion-muted mt-1">またはクリックしてファイルを選択（.zip / .md / .csv / .pdf）</div>
+        <input id="notion-file-input" type="file" multiple="" accept=".zip,.md,.csv,.pdf" onchange="handleNotionFiles(event.target.files)" class="hidden">
+      </div>
+
+      <div id="notion-import-log" class="hidden max-h-32 overflow-y-auto p-3 rounded-xl bg-notion-sidebar dark:bg-notion-darkBg font-mono text-[11px] space-y-1"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 確認モーダル ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#252525] border border-notion-border dark:border-notion-darkBorder rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <h3 class="font-bold text-sm" id="confirm-title">確認</h3>
+      <p class="text-xs text-notion-muted leading-relaxed" id="confirm-msg"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-3.5 py-2 rounded-lg text-xs font-medium hover:bg-notion-hover dark:hover:bg-notion-darkHover">キャンセル</button>
+        <button id="confirm-ok-btn" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white">実行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== A4印刷専用コンテナ ==================== -->
+  <div id="print-area"></div>
+
+  <!-- ==================== トースト通知 ==================== -->
+  <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== メインJavaScript ==================== -->
+  <script>
+    // =========================================================================
+    // 1. 定数・設定・初期データ
+    // =========================================================================
+    const STORAGE_KEY = 'vetdrivenote_db_v1';
+    const CLIENT_ID_KEY = 'vetdrivenote_google_client_id';
+    const GEMINI_KEY_STORAGE = 'vetdrivenote_gemini_api_key';
+    const DRIVE_FOLDER_NAME = 'VetDriveNote';
+    const DRIVE_DB_FILENAME = 'vet_notes_db.json';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    const REF_CATEGORIES = ['論文', 'セミナー', '雑誌', '教科書'];
+
+    const BLOCK_TYPES = [
+      { type: 'text', label: 'テキスト', desc: '通常の文章', icon: 'T' },
+      { type: 'h1', label: '見出し 1', desc: '大見出し', icon: 'H1' },
+      { type: 'h2', label: '見出し 2', desc: '中見出し', icon: 'H2' },
+      { type: 'h3', label: '見出し 3', desc: '小見出し', icon: 'H3' },
+      { type: 'bullet', label: '箇条書き', desc: 'シンプルなリスト', icon: '•' },
+      { type: 'numbered', label: '番号付きリスト', desc: '順序付きリスト', icon: '1.' },
+      { type: 'todo', label: 'ToDoチェック', desc: 'タスク管理', icon: '☑' },
+      { type: 'callout', label: 'コールアウト', desc: '重要メモを強調', icon: '💡' },
+      { type: 'quote', label: '引用', desc: 'ガイドライン引用など', icon: '❝' },
+      { type: 'code', label: 'コード / 処方メモ', desc: '等幅フォント表示', icon: '</>' },
+      { type: 'divider', label: '区切り線', desc: 'セクション分割', icon: '—' },
+      { type: 'pageLink', label: 'ページリンク', desc: '他の疾患・症例・文献へリンク', icon: '🔗' },
+    ];
+
+    function uid() {
+      return 'id_' + Math.random().toString(36).substring(2, 9) + Date.now().toString(36);
+    }
+
+    function createInitialDB() {
+      const now = Date.now();
+      return {
+        darkMode: false,
+        departments: [
+          { id: 'dept_onco', name: '腫瘍' },
+          { id: 'dept_cardio', name: '循環器' },
+          { id: 'dept_gi', name: '消化器' },
+          { id: 'dept_renal', name: '腎泌尿器' },
+          { id: 'dept_endo', name: '内分泌' },
+          { id: 'dept_neuro', name: '神経' },
+          { id: 'dept_derm', name: '皮膚' },
+          { id: 'dept_resp', name: '呼吸器' },
+          { id: 'dept_other', name: 'その他' },
+        ],
+        diseases: [
+          {
+            id: 'dis_mmvd',
+            departmentId: 'dept_cardio',
+            name: '僧帽弁閉鎖不全症 (MMVD)',
+            icon: '🫀',
+            updatedAt: now,
+            vetBlocks: [
+              { id: uid(), type: 'callout', content: 'ACVIM 2019 コンセンサスガイドラインに基づくステージ分類（Stage A〜D）と治療介入基準。' },
+              { id: uid(), type: 'h2', content: 'Stage B2 の診断基準（EPIC試験）' },
+              { id: uid(), type: 'bullet', content: '心雑音グレード ≧ 3/6' },
+              { id: uid(), type: 'bullet', content: '心エコー：LA/Ao ≧ 1.6、LVIDDN ≧ 1.7' },
+              { id: uid(), type: 'bullet', content: '胸部X線：VHS > 10.5（犬種差に注意）' },
+              { id: uid(), type: 'h2', content: '治療プロトコル' },
+              { id: uid(), type: 'bullet', content: 'Stage B2：ピモベンダン 0.25〜0.3 mg/kg BID 開始。' },
+              { id: uid(), type: 'bullet', content: 'Stage C（肺水腫）：フロセミド、酸素室管理、ピモベンダン、ACE阻害薬、スピロノラクトン併用を検討。' },
+              { id: uid(), type: 'pageLink', targetType: 'references', targetId: 'ref_acvim', content: '' }
+            ],
+            inform: {
+              overview: '心臓の左心房と左心室の間にある「僧帽弁」が加齢などにより変性し、血液が逆流してしまう病気です。小型犬の中高齢期に非常に多くみられます。',
+              tests: '・聴診（心雑音の確認）\n・胸部レントゲン検査（心臓の大きさや肺水腫の有無）\n・心臓超音波検査（エコー：逆流の程度や心房の拡大を評価）\n・血圧測定、血液検査（腎機能の評価）',
+              treatment: '進行度（ステージ）に合わせてお薬を開始します。心臓の収縮を助け負担を減らす強心薬（ピモベンダン）や、肺に水が溜まるのを防ぐ利尿薬などを組み合わせて継続治療を行います。',
+              prognosis: '早期に発見し適切なタイミングで内服を開始することで、症状のない期間を長く保ち、生活の質（QOL）を維持することができます。ご自宅での「安静時呼吸数」の測定がとても大切です。',
+              extraBlocks: [
+                { id: uid(), type: 'callout', content: '【ご自宅でのチェック】寝ている時の呼吸数が1分間に30回以上続く場合は、お早めにご連絡ください。' }
+              ]
+            }
+          },
+          {
+            id: 'dis_scc',
+            departmentId: 'dept_onco',
+            name: '猫の皮膚扁平上皮癌 (SCC)',
+            icon: '🔬',
+            updatedAt: now - 3600000,
+            vetBlocks: [
+              { id: uid(), type: 'h2', content: '好発部位と病因' },
+              { id: uid(), type: 'bullet', content: '白色被毛・無色素部の鼻鏡、耳介、眼瞼に好発。紫外線（UV）曝露が主要因。' },
+              { id: uid(), type: 'bullet', content: '局所浸潤性が非常に強いが、遠隔転移は比較的遅い。' },
+              { id: uid(), type: 'h2', content: '治療オプション' },
+              { id: uid(), type: 'bullet', content: '外科的広範囲切除（耳介切除、鼻鏡切除など）が第一選択。' },
+              { id: uid(), type: 'bullet', content: '早期表在性病変には放射線治療、光線力学療法（PDT）、イミキモド外用なども検討。' }
+            ],
+            inform: {
+              overview: '皮膚の表皮細胞が悪性化する腫瘍で、特に白い毛の猫ちゃんの鼻先や耳の先端など、日光が当たりやすい部位に発生しやすい病気です。',
+              tests: '・細胞診または組織生検（確定診断）\n・血液検査、胸部レントゲン検査（全身状態や転移の確認）',
+              treatment: '病変の大きさや場所に応じて、外科手術による切除や放射線治療などを選択します。早期であれば完治を目指せるケースもあります。',
+              prognosis: '早期にしっかり切除できた場合の予後は良好です。進行すると局所の潰瘍や出血が問題となるため、かさぶたが治らない場合は早めの検査が推奨されます。',
+              extraBlocks: []
+            }
+          },
+          {
+            id: 'dis_ckd',
+            departmentId: 'dept_renal',
+            name: '慢性腎臓病 (CKD)',
+            icon: '💧',
+            updatedAt: now - 7200000,
+            vetBlocks: [
+              { id: uid(), type: 'h2', content: 'IRIS ステージング評価' },
+              { id: uid(), type: 'bullet', content: '空腹時クレアチニンおよびSDMAを複数回測定してステージ1〜4を決定。' },
+              { id: uid(), type: 'bullet', content: 'サブステージ：UPC（蛋白尿）と収縮期血圧（SBP）を必ず評価。' },
+              { id: uid(), type: 'h2', content: '管理のポイント' },
+              { id: uid(), type: 'bullet', content: 'Stage 2以降：腎臓病療法食（リン制限）、脱水の補正（皮下補液）。' },
+              { id: uid(), type: 'bullet', content: '蛋白尿（猫UPC>0.4 / 犬UPC>0.5）：テルミサルタン等のARB/ACEi導入。' }
+            ],
+            inform: {
+              overview: '腎臓の機能が時間をかけて少しずつ低下していく病気です。高齢の猫ちゃん・ワンちゃんに多くみられ、進行すると老廃物を十分に排出できなくなります。',
+              tests: '・血液検査（BUN、クレアチニン、SDMA、リン、カリウムなど）\n・尿検査（尿比重、尿蛋白/クレアチニン比：UPC）\n・血圧測定、腹部エコー検査',
+              treatment: '失われた腎機能を元に戻すことは難しいため、進行を緩やかにし症状を和らげる治療（腎臓用療法食、飲水量の確保、皮下点滴、リン吸着剤や血圧のお薬など）を行います。',
+              prognosis: '早期（ステージ1〜2）から食事管理やケアを始めることで、長期間にわたって元気に過ごせる子も多くいます。定期的な血液・尿検査で状態を把握していきましょう。',
+              extraBlocks: []
+            }
+          }
+        ],
+        cases: [
+          {
+            id: 'case_01',
+            name: 'モカ',
+            species: 'トイ・プードル',
+            birthDate: '2016-05-12',
+            sex: '避妊メス',
+            weight: '3.4',
+            diseaseIds: ['dis_mmvd'],
+            chiefComplaint: '健康診断で左心尖部にLevine 3/6の収縮期心雑音を聴取。発咳や運動不耐性はなし。',
+            updatedAt: now - 1800000,
+            blocks: [
+              { id: uid(), type: 'h2', content: '検査結果サマリー' },
+              { id: uid(), type: 'bullet', content: '胸部X線：VHS = 10.8、軽度の左房拡大所見あり。肺野クリア。' },
+              { id: uid(), type: 'bullet', content: '心エコー：LA/Ao = 1.72、LVIDDN = 1.78、MR Vmax = 5.4 m/s。' },
+              { id: uid(), type: 'bullet', content: '血液検査：BUN 18, Cre 0.8, SDMA 10（腎機能正常）。' },
+              { id: uid(), type: 'h2', content: '方針・メモ' },
+              { id: uid(), type: 'todo', content: 'ACVIM Stage B2と診断。ピモベンダン 0.25mg/kg BID 開始。', checked: true },
+              { id: uid(), type: 'todo', content: '3ヶ月後に再エコー・X線検査予定。', checked: false }
+            ]
+          },
+          {
+            id: 'case_02',
+            name: 'シロ',
+            species: '日本猫（白）',
+            birthDate: '2013-09-01',
+            sex: '去勢オス',
+            weight: '4.1',
+            diseaseIds: ['dis_ckd', 'dis_scc'],
+            chiefComplaint: '最近飲水量が増え、体重が3ヶ月で300g減少。鼻先に治りにくい痂皮あり。',
+            updatedAt: now - 5400000,
+            blocks: [
+              { id: uid(), type: 'h2', content: '検査結果' },
+              { id: uid(), type: 'bullet', content: '血液検査：Cre 2.3 mg/dL, BUN 36 mg/dL, SDMA 16 μg/dL, P 4.8 mg/dL。' },
+              { id: uid(), type: 'bullet', content: '尿検査：比重 1.018, UPC 0.25（正常）。収縮期血圧 145 mmHg。' },
+              { id: uid(), type: 'bullet', content: '鼻鏡病変：スタンプ細胞診にて異型扁平上皮細胞を多数確認。' },
+              { id: uid(), type: 'callout', content: 'IRIS Stage 2 CKD と 鼻鏡扁平上皮癌の併発。麻酔リスクを評価しつつ局所治療を検討。' }
+            ]
+          }
+        ],
+        references: [
+          {
+            id: 'ref_acvim',
+            category: '論文',
+            title: 'ACVIM consensus guidelines for the diagnosis and treatment of myxomatous mitral valve disease in dogs (2019)',
+            diseaseIds: ['dis_mmvd'],
+            url: 'https://onlinelibrary.wiley.com/doi/10.1111/jvim.15488',
+            pdfName: '',
+            driveFileId: '',
+            updatedAt: now - 1000000,
+            blocks: [
+              { id: uid(), type: 'h2', content: '重要ポイント抜粋' },
+              { id: uid(), type: 'bullet', content: 'Stage B2の定義が明確化（VHS>10.5, LA/Ao≧1.6, LVIDDN≧1.7）。' },
+              { id: uid(), type: 'bullet', content: 'Stage B2でのピモベンダン投与により、うっ血性心不全発症または心臓死までの期間が約15ヶ月延長（EPIC試験）。' },
+              { id: uid(), type: 'quote', content: '安静時呼吸数（SRR）のモニタリングは、肺水腫の早期発見に最も感度が高いホームケア指標である。' }
+            ]
+          },
+          {
+            id: 'ref_iris',
+            category: 'セミナー',
+            title: 'IRIS 2023 慢性腎臓病治療ガイドライン実践セミナー',
+            diseaseIds: ['dis_ckd'],
+            url: 'http://www.iris-kidney.com/guidelines/',
+            pdfName: '',
+            driveFileId: '',
+            updatedAt: now - 4000000,
+            blocks: [
+              { id: uid(), type: 'h2', content: 'セミナー聴講メモ' },
+              { id: uid(), type: 'bullet', content: 'リン制限はFGF-23の上昇を抑えるため、Stage 2の早い段階から開始するのが望ましい。' },
+              { id: uid(), type: 'bullet', content: '猫の食欲不振にはミルタザピン経皮軟膏（ミラタズ）が有用。' }
+            ]
+          }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // 2. アプリケーション状態
+    // =========================================================================
+    let db = loadDB();
+    let currentSection = 'diseases'; // 'diseases' | 'cases' | 'references'
+    let currentItemId = db.diseases[0]?.id || null;
+    let currentDiseaseTab = 'vet'; // 'vet' | 'inform'
+    let currentRefCategoryFilter = 'すべて';
+    let currentRefMobileTab = 'memo'; // 'memo' | 'pdf'
+    let pdfPanelVisible = true;
+    let pdfZoom = 100;
+
+    // ランタイム用（保存しないBlob URLキャッシュ）
+    const localPdfBlobUrls = {}; // refId -> blobUrl
+
+    // ブロックエディタ用状態
+    let activeEditorTarget = null; // { getBlocks: fn, setBlocks: fn, onMutate: fn }
+    let slashTargetBlockId = null;
+    let actionTargetBlockId = null;
+    let draggedBlockId = null;
+
+    // Google Drive & Gemini 状態
+    let googleAccessToken = null;
+    let driveFolderId = null;
+    let driveDbFileId = null;
+    let tokenClient = null;
+    let privacyFilterEnabled = true;
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.diseases)) return parsed;
+        }
+      } catch (e) {
+        console.error('DB読込エラー:', e);
+      }
+      return createInitialDB();
+    }
+
+    function saveDB() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        const el = document.getElementById('save-status-text');
+        if (el) {
+          const d = new Date();
+          el.textContent = `ローカル保存済み (${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')})`;
+        }
+      } catch (e) {
+        showToast('ローカル保存に失敗しました（容量超過の可能性があります）', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 3. 初期化・テーマ・ナビゲーション
+    // =========================================================================
+    function init() {
+      applyTheme();
+      renderSlashMenuItems();
+      renderAll();
+
+      const originInput = document.getElementById('current-origin-input');
+      if (originInput) originInput.value = window.location.origin || 'http://localhost';
+      document.getElementById('google-client-id-input').value = localStorage.getItem(CLIENT_ID_KEY) || '';
+      document.getElementById('gemini-api-key-input').value = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+
+      // Notionドラッグ＆ドロップ設定
+      const dz = document.getElementById('notion-dropzone');
+      if (dz) {
+        dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('bg-blue-50', 'dark:bg-blue-950/30'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('bg-blue-50', 'dark:bg-blue-950/30'));
+        dz.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dz.classList.remove('bg-blue-50', 'dark:bg-blue-950/30');
+          if (e.dataTransfer.files.length) handleNotionFiles(e.dataTransfer.files);
+        });
+      }
+
+      // クリック外でポップアップを閉じる
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#slash-menu') && !e.target.closest('.block-plus-btn')) closeSlashMenu();
+        if (!e.target.closest('#block-action-menu') && !e.target.closest('.block-handle-btn')) closeBlockActionMenu();
+        if (!e.target.closest('#global-search-results') && !e.target.closest('#desktop-search-input') && !e.target.closest('#mobile-search-input')) {
+          document.getElementById('global-search-results').classList.add('hidden');
+        }
+      });
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      const sun = document.getElementById('theme-icon-sun');
+      const moon = document.getElementById('theme-icon-moon');
+      if (db.darkMode) {
+        html.classList.add('dark');
+        sun.classList.remove('hidden');
+        moon.classList.add('hidden');
+      } else {
+        html.classList.remove('dark');
+        sun.classList.add('hidden');
+        moon.classList.remove('hidden');
+      }
+    }
+
+    function toggleDarkMode() {
+      db.darkMode = !db.darkMode;
+      applyTheme();
+      saveDB();
+    }
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bg = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bg.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bg.classList.add('hidden');
+      }
+    }
+
+    function switchSection(section, itemId = null) {
+      currentSection = section;
+      if (itemId) {
+        currentItemId = itemId;
+      } else {
+        const list = db[section] || [];
+        if (!list.some(i => i.id === currentItemId)) {
+          currentItemId = list[0]?.id || null;
+        }
+      }
+      renderAll();
+      if (window.innerWidth < 768) toggleSidebar(false);
+    }
+
+    function navigateTo(section, itemId) {
+      currentSection = section;
+      currentItemId = itemId;
+      document.getElementById('global-search-results').classList.add('hidden');
+      renderAll();
+      if (window.innerWidth < 768) toggleSidebar(false);
+    }
+
+    function renderAll() {
+      renderNavTabs();
+      renderSidebarList();
+      renderHeaderBreadcrumbs();
+      renderMainWorkspace();
+    }
+
+    function renderNavTabs() {
+      ['diseases', 'cases', 'references'].forEach(sec => {
+        const btn = document.getElementById(`nav-tab-${sec}`);
+        if (sec === currentSection) {
+          btn.className = 'py-1.5 px-1 rounded-lg text-xs font-bold flex flex-col items-center gap-0.5 bg-white dark:bg-notion-darkBg text-blue-600 dark:text-blue-400 shadow-xs border border-notion-border dark:border-notion-darkBorder';
+        } else {
+          btn.className = 'py-1.5 px-1 rounded-lg text-xs font-medium flex flex-col items-center gap-0.5 text-notion-muted hover:bg-notion-hover dark:hover:bg-notion-darkHover';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. サイドバー描画（疾患・症例・参考文献）
+    // =========================================================================
+    function renderSidebarList() {
+      const container = document.getElementById('sidebar-list-container');
+      container.innerHTML = '';
+
+      if (currentSection === 'diseases') {
+        // 新規疾患＆診療科管理ボタン
+        const topBar = document.createElement('div');
+        topBar.className = 'flex gap-1.5 mb-2 px-1';
+        topBar.innerHTML = `
+          <button onclick="createDisease()" class="flex-1 py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">+ 新規疾患</button>
+          <button onclick="openDeptModal()" class="py-1.5 px-2.5 rounded-lg border border-notion-border dark:border-notion-darkBorder hover:bg-notion-hover dark:hover:bg-notion-darkHover text-xs" title="診療科を管理">⚙️</button>
+        `;
+        container.appendChild(topBar);
+
+        db.departments.forEach(dept => {
+          const items = db.diseases.filter(d => d.departmentId === dept.id);
+          const group = document.createElement('div');
+          group.className = 'mb-2';
+          group.innerHTML = `
+            <div class="px-2 py-1 flex items-center justify-between text-[11px] font-bold text-notion-muted uppercase tracking-wider">
+              <span>${escapeHtml(dept.name)} (${items.length})</span>
+              <button onclick="createDisease('${dept.id}')" class="hover:text-blue-500 px-1" title="この診療科に疾患を追加">+</button>
+            </div>
+          `;
+          items.forEach(dis => {
+            const active = dis.id === currentItemId;
+            const row = document.createElement('div');
+            row.className = `group flex items-center justify-between px-2.5 py-1.5 rounded-lg cursor-pointer text-xs transition-colors ${
+              active ? 'bg-notion-hover dark:bg-notion-darkHover font-semibold text-notion-text dark:text-white' : 'text-notion-muted hover:bg-notion-hover/60 dark:hover:bg-notion-darkHover/60'
+            }`;
+            row.onclick = () => navigateTo('diseases', dis.id);
+            row.innerHTML = `
+              <div class="flex items-center gap-1.5 truncate">
+                <span>${dis.icon || '🩺'}</span>
+                <span class="truncate">${escapeHtml(dis.name || '無題の疾患')}</span>
+              </div>
+              <button onclick="event.stopPropagation(); confirmDeleteItem('diseases', '${dis.id}')" class="opacity-0 group-hover:opacity-100 p-0.5 hover:text-red-500" title="削除">🗑️</button>
+            `;
+            group.appendChild(row);
+          });
+          container.appendChild(group);
+        });
+      } else if (currentSection === 'cases') {
+        const topBar = document.createElement('div');
+        topBar.className = 'mb-2 px-1';
+        topBar.innerHTML = `<button onclick="createCase()" class="w-full py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">+ 新規症例を登録</button>`;
+        container.appendChild(topBar);
+
+        if (db.cases.length === 0) {
+          container.innerHTML += `<div class="text-xs text-notion-muted text-center py-6">症例がありません</div>`;
+        }
+        db.cases.forEach(c => {
+          const active = c.id === currentItemId;
+          const row = document.createElement('div');
+          row.className = `group flex items-center justify-between px-2.5 py-2 rounded-lg cursor-pointer text-xs transition-colors ${
+            active ? 'bg-notion-hover dark:bg-notion-darkHover font-semibold text-notion-text dark:text-white' : 'text-notion-muted hover:bg-notion-hover/60 dark:hover:bg-notion-darkHover/60'
+          }`;
+          row.onclick = () => navigateTo('cases', c.id);
+          row.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 truncate">
+                <span>🐶</span>
+                <span class="truncate">${escapeHtml(c.name || '名前未入力')}</span>
+                <span class="text-[10px] opacity-70 truncate">${escapeHtml(c.species || '')}</span>
+              </div>
+            </div>
+            <button onclick="event.stopPropagation(); confirmDeleteItem('cases', '${c.id}')" class="opacity-0 group-hover:opacity-100 p-0.5 hover:text-red-500" title="削除">🗑️</button>
+          `;
+          container.appendChild(row);
+        });
+      } else if (currentSection === 'references') {
+        const topBar = document.createElement('div');
+        topBar.className = 'mb-2 px-1 space-y-2';
+        topBar.innerHTML = `
+          <button onclick="createReference()" class="w-full py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">+ 新規参考文献</button>
+          <div class="flex flex-wrap gap-1">
+            ${['すべて', ...REF_CATEGORIES].map(cat => `
+              <button onclick="setRefFilter('${cat}')" class="px-2 py-0.5 rounded-md text-[10px] font-medium ${
+                currentRefCategoryFilter === cat ? 'bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900' : 'bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder text-notion-muted'
+              }">${cat}</button>
+            `).join('')}
+          </div>
+        `;
+        container.appendChild(topBar);
+
+        const filtered = currentRefCategoryFilter === 'すべて'
+          ? db.references
+          : db.references.filter(r => r.category === currentRefCategoryFilter);
+
+        filtered.forEach(ref => {
+          const active = ref.id === currentItemId;
+          const row = document.createElement('div');
+          row.className = `group flex items-center justify-between px-2.5 py-2 rounded-lg cursor-pointer text-xs transition-colors ${
+            active ? 'bg-notion-hover dark:bg-notion-darkHover font-semibold text-notion-text dark:text-white' : 'text-notion-muted hover:bg-notion-hover/60 dark:hover:bg-notion-darkHover/60'
+          }`;
+          row.onclick = () => navigateTo('references', ref.id);
+          row.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-[9px] shrink-0">${escapeHtml(ref.category)}</span>
+                <span class="truncate">${escapeHtml(ref.title || '無題の参考文献')}</span>
+              </div>
+            </div>
+            <button onclick="event.stopPropagation(); confirmDeleteItem('references', '${ref.id}')" class="opacity-0 group-hover:opacity-100 p-0.5 hover:text-red-500" title="削除">🗑️</button>
+          `;
+          container.appendChild(row);
+        });
+      }
+    }
+
+    function setRefFilter(cat) {
+      currentRefCategoryFilter = cat;
+      renderSidebarList();
+    }
+
+    function renderHeaderBreadcrumbs() {
+      const bc = document.getElementById('header-breadcrumbs');
+      if (!bc) return;
+      const labels = { diseases: '🩺 疾患', cases: '🐶 症例', references: '📚 参考文献' };
+      const item = (db[currentSection] || []).find(i => i.id === currentItemId);
+      const title = item ? (item.name || item.title || '無題') : '未選択';
+      bc.innerHTML = `<span>${labels[currentSection]}</span><span class="opacity-40">/</span><span class="font-semibold text-notion-text dark:text-notion-darkText truncate">${escapeHtml(title)}</span>`;
+    }
+
+    // =========================================================================
+    // 5. メインワークスペース描画（3データベース）
+    // =========================================================================
+    function renderMainWorkspace() {
+      const ws = document.getElementById('main-workspace');
+      ws.innerHTML = '';
+
+      if (currentSection === 'diseases') {
+        renderDiseaseView(ws);
+      } else if (currentSection === 'cases') {
+        renderCaseView(ws);
+      } else if (currentSection === 'references') {
+        renderReferenceView(ws);
+      }
+    }
+
+    // ---------- 5-1. 疾患ビュー ----------
+    function renderDiseaseView(ws) {
+      const dis = db.diseases.find(d => d.id === currentItemId);
+      if (!dis) {
+        ws.innerHTML = `<div class="p-10 text-center text-sm text-notion-muted">左のサイドバーから疾患を選択するか、「+ 新規疾患」を作成してください。</div>`;
+        return;
+      }
+
+      const linkedCases = db.cases.filter(c => (c.diseaseIds || []).includes(dis.id));
+      const linkedRefs = db.references.filter(r => (r.diseaseIds || []).includes(dis.id));
+
+      const scroll = document.createElement('div');
+      scroll.className = 'flex-1 overflow-y-auto px-4 sm:px-10 lg:px-16 py-6 sm:py-10';
+      scroll.innerHTML = `
+        <div class="max-w-3xl mx-auto pb-28">
+          <!-- 疾患ヘッダー -->
+          <div class="flex flex-wrap items-center gap-3 mb-3">
+            <select onchange="updateDiseaseField('${dis.id}', 'departmentId', this.value)"
+              class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-notion-sidebar dark:bg-notion-darkSidebar border border-notion-border dark:border-notion-darkBorder">
+              ${db.departments.map(dep => `<option value="${dep.id}" ${dep.id === dis.departmentId ? 'selected' : ''}>🏥 ${escapeHtml(dep.name)}</option>`).join('')}
+            </select>
+            <span class="text-xs text-notion-muted">関連症例: ${linkedCases.length}件 / 参考文献: ${linkedRefs.length}件</span>
+          </div>
+
+          <input type="text" value="${escapeHtml(dis.name)}" placeholder="疾患名を入力..."
+            oninput="updateDiseaseField('${dis.id}', 'name', this.value)"
+            class="w-full text-2xl sm:text-4xl font-bold bg-transparent border-none focus:outline-none mb-5 tracking-tight">
+
+          <!-- 2タブ切替：獣医師向け詳細 / 飼い主向けインフォーム -->
+          <div class="flex items-center justify-between border-b border-notion-border dark:border-notion-darkBorder mb-6">
+            <div class="flex gap-1">
+              <button onclick="switchDiseaseTab('vet')" class="px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors ${
+                currentDiseaseTab === 'vet' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-notion-muted hover:text-notion-text'
+              }">🩺 ① 獣医師向け詳細資料</button>
+              <button onclick="switchDiseaseTab('inform')" class="px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors ${
+                currentDiseaseTab === 'inform' ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400' : 'border-transparent text-notion-muted hover:text-notion-text'
+              }">🐾 ② 飼い主向けインフォーム</button>
+            </div>
+            ${currentDiseaseTab === 'inform' ? `
+              <button onclick="printInformSheet('${dis.id}')" class="mb-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs">
+                <span>🖨️</span><span>A4印刷 / PDF出力</span>
+              </button>
+            ` : ''}
+          </div>
+
+          <div id="disease-tab-body"></div>
+        </div>
+      `;
+      ws.appendChild(scroll);
+
+      const body = scroll.querySelector('#disease-tab-body');
+
+      if (currentDiseaseTab === 'vet') {
+        // 獣医師向けブロックエディタ
+        const editorDiv = document.createElement('div');
+        editorDiv.id = 'active-blocks-container';
+        body.appendChild(editorDiv);
+
+        mountBlockEditor(editorDiv, {
+          getBlocks: () => dis.vetBlocks,
+          setBlocks: (b) => { dis.vetBlocks = b; },
+          onMutate: () => { dis.updatedAt = Date.now(); saveDB(); }
+        });
+
+        // 自動バックリンク（関連症例・関連参考文献）
+        const backlinks = document.createElement('div');
+        backlinks.className = 'mt-10 pt-6 border-t border-notion-border dark:border-notion-darkBorder grid grid-cols-1 sm:grid-cols-2 gap-4';
+        backlinks.innerHTML = `
+          <div class="p-4 rounded-xl bg-notion-sidebar dark:bg-notion-darkSidebar border border-notion-border dark:border-notion-darkBorder">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-bold">🐶 関連する症例 (${linkedCases.length})</span>
+              <button onclick="createCase('${dis.id}')" class="text-[11px] text-blue-600 hover:underline">+ 症例追加</button>
+            </div>
+            <div class="space-y-1.5">
+              ${linkedCases.length ? linkedCases.map(c => `
+                <button onclick="navigateTo('cases', '${c.id}')" class="w-full text-left px-2.5 py-2 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder hover:border-blue-400 text-xs transition-colors">
+                  <div class="font-semibold">${escapeHtml(c.name)} <span class="font-normal text-notion-muted">(${escapeHtml(c.species)} / ${calcAge(c.birthDate)})</span></div>
+                  <div class="text-[11px] text-notion-muted truncate mt-0.5">${escapeHtml(c.chiefComplaint || '')}</div>
+                </button>
+              `).join('') : '<div class="text-xs text-notion-muted">紐づく症例はありません</div>'}
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-notion-sidebar dark:bg-notion-darkSidebar border border-notion-border dark:border-notion-darkBorder">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-bold">📚 関連する参考文献 (${linkedRefs.length})</span>
+              <button onclick="createReference('${dis.id}')" class="text-[11px] text-blue-600 hover:underline">+ 文献追加</button>
+            </div>
+            <div class="space-y-1.5">
+              ${linkedRefs.length ? linkedRefs.map(r => `
+                <button onclick="navigateTo('references', '${r.id}')" class="w-full text-left px-2.5 py-2 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder hover:border-blue-400 text-xs transition-colors">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-[9px] shrink-0">${escapeHtml(r.category)}</span>
+                    <span class="font-semibold truncate">${escapeHtml(r.title)}</span>
+                  </div>
+                </button>
+              `).join('') : '<div class="text-xs text-notion-muted">紐づく参考文献はありません</div>'}
+            </div>
+          </div>
+        `;
+        body.appendChild(backlinks);
+      } else {
+        // 飼い主向けインフォーム資料テンプレート
+        if (!dis.inform) dis.inform = { overview: '', tests: '', treatment: '', prognosis: '', extraBlocks: [] };
+        body.innerHTML = `
+          <div class="space-y-4 mb-6">
+            ${[
+              { key: 'overview', label: '1. 病気の一般的な概要', placeholder: '飼い主様向けに分かりやすく病気の概要を記載...' },
+              { key: 'tests', label: '2. 必要な検査', placeholder: '血液検査、レントゲン、エコーなど...' },
+              { key: 'treatment', label: '3. 治療方法', placeholder: '内服薬、外科手術、食事管理など...' },
+              { key: 'prognosis', label: '4. 予後・ご自宅での注意点', placeholder: '今後の見通しや家庭での観察ポイント...' },
+            ].map(f => `
+              <div class="p-4 rounded-xl bg-notion-sidebar/60 dark:bg-notion-darkSidebar border border-notion-border dark:border-notion-darkBorder">
+                <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1.5">${f.label}</label>
+                <textarea rows="3" placeholder="${f.placeholder}" oninput="updateInformField('${dis.id}', '${f.key}', this.value)"
+                  class="w-full p-2.5 text-sm bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 leading-relaxed">${escapeHtml(dis.inform[f.key] || '')}</textarea>
+              </div>
+            `).join('')}
+          </div>
+          <div class="text-xs font-bold text-notion-muted mb-2">追加メモ・補足ブロック（印刷にも含まれます）</div>
+          <div id="inform-extra-blocks"></div>
+        `;
+        mountBlockEditor(body.querySelector('#inform-extra-blocks'), {
+          getBlocks: () => dis.inform.extraBlocks || (dis.inform.extraBlocks = []),
+          setBlocks: (b) => { dis.inform.extraBlocks = b; },
+          onMutate: () => { dis.updatedAt = Date.now(); saveDB(); }
+        });
+      }
+    }
+
+    function switchDiseaseTab(tab) {
+      currentDiseaseTab = tab;
+      renderMainWorkspace();
+    }
+
+    function updateDiseaseField(id, field, val) {
+      const dis = db.diseases.find(d => d.id === id);
+      if (!dis) return;
+      dis[field] = val;
+      dis.updatedAt = Date.now();
+      saveDB();
+      if (field === 'name' || field === 'departmentId') {
+        renderSidebarList();
+        renderHeaderBreadcrumbs();
+      }
+    }
+
+    function updateInformField(id, key, val) {
+      const dis = db.diseases.find(d => d.id === id);
+      if (!dis) return;
+      if (!dis.inform) dis.inform = {};
+      dis.inform[key] = val;
+      dis.updatedAt = Date.now();
+      saveDB();
+    }
+
+    // A4印刷 / PDF出力
+    function printInformSheet(diseaseId) {
+      const dis = db.diseases.find(d => d.id === diseaseId);
+      if (!dis) return;
+      const inf = dis.inform || {};
+      const today = new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' });
+      const extraHtml = (inf.extraBlocks || []).filter(b => b.content).map(b => `<p style="margin:6px 0; padding:8px 12px; background:#F3F4F6; border-radius:6px; font-size:13px;">${escapeHtml(b.content)}</p>`).join('');
+
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = `
+        <div style="border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 20px; display:flex; justify-content:space-between; align-items:flex-end;">
+          <div>
+            <div style="font-size:11px; color:#059669; font-weight:bold; letter-spacing:0.05em;">飼い主様向け ご説明資料</div>
+            <h1 style="font-size:22px; font-weight:bold; margin:4px 0 0 0; color:#111827;">${escapeHtml(dis.name)}</h1>
+          </div>
+          <div style="font-size:11px; color:#6B7280;">発行日: ${today}</div>
+        </div>
+        ${[
+          { title: '1. 病気の概要', text: inf.overview },
+          { title: '2. 必要な検査', text: inf.tests },
+          { title: '3. 治療について', text: inf.treatment },
+          { title: '4. 今後の見通し（予後）とご自宅でのケア', text: inf.prognosis },
+        ].map(sec => `
+          <div style="margin-bottom:18px; page-break-inside:avoid;">
+            <h2 style="font-size:14px; font-weight:bold; color:#065F46; background:#ECFDF5; padding:6px 10px; border-left:4px solid #059669; margin:0 0 8px 0;">${sec.title}</h2>
+            <div style="font-size:13px; white-space:pre-wrap; padding:0 6px; color:#1F2937;">${escapeHtml(sec.text || '（記載なし）')}</div>
+          </div>
+        `).join('')}
+        ${extraHtml ? `<div style="margin-top:16px;"><h2 style="font-size:13px; font-weight:bold; color:#374151; margin-bottom:6px;">補足事項</h2>${extraHtml}</div>` : ''}
+        <div style="margin-top:32px; padding-top:10px; border-top:1px solid #E5E7EB; font-size:10px; color:#6B7280; text-align:right;">
+          ※ 本資料は一般的な病気の説明です。個別の治療方針は担当獣医師にご相談ください。
+        </div>
+      `;
+      window.print();
+    }
+
+    // ---------- 5-2. 症例ビュー ----------
+    function renderCaseView(ws) {
+      const c = db.cases.find(item => item.id === currentItemId);
+      if (!c) {
+        ws.innerHTML = `<div class="p-10 text-center text-sm text-notion-muted">左のサイドバーから症例を選択するか、「+ 新規症例を登録」してください。</div>`;
+        return;
+      }
+
+      const scroll = document.createElement('div');
+      scroll.className = 'flex-1 overflow-y-auto px-4 sm:px-10 lg:px-16 py-6 sm:py-10';
+      scroll.innerHTML = `
+        <div class="max-w-3xl mx-auto pb-28">
+          <div class="flex items-center gap-2 text-xs text-notion-muted mb-2">
+            <span>🐶 症例シート</span>
+            <span>•</span>
+            <span id="case-age-badge" class="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-semibold">${calcAge(c.birthDate)}</span>
+          </div>
+
+          <input type="text" value="${escapeHtml(c.name)}" placeholder="患畜の名前..."
+            oninput="updateCaseField('${c.id}', 'name', this.value)"
+            class="w-full text-2xl sm:text-4xl font-bold bg-transparent border-none focus:outline-none mb-5 tracking-tight">
+
+          <!-- 構造化プロパティカード -->
+          <div class="p-4 rounded-2xl bg-notion-sidebar dark:bg-notion-darkSidebar border border-notion-border dark:border-notion-darkBorder grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs mb-6">
+            <div>
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">種類（犬種 / 猫種）</label>
+              <input type="text" value="${escapeHtml(c.species || '')}" placeholder="例：トイ・プードル、日本猫"
+                oninput="updateCaseField('${c.id}', 'species', this.value)"
+                class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">生年月日（年齢自動計算）</label>
+              <input type="date" value="${escapeHtml(c.birthDate || '')}"
+                onchange="updateCaseField('${c.id}', 'birthDate', this.value)"
+                class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">性別（避妊・去勢）</label>
+              <select onchange="updateCaseField('${c.id}', 'sex', this.value)"
+                class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+                ${['オス', '去勢オス', 'メス', '避妊メス'].map(s => `<option value="${s}" ${c.sex === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">体重 (kg)</label>
+              <input type="number" step="0.05" value="${escapeHtml(c.weight || '')}" placeholder="例：4.2"
+                oninput="updateCaseField('${c.id}', 'weight', this.value)"
+                class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+            </div>
+
+            <!-- 関連疾患（複数選択タグ） -->
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1.5">関連疾患（複数選択可・クリックで疾患ページへ移動）</label>
+              <div id="case-disease-tags" class="flex flex-wrap items-center gap-1.5"></div>
+            </div>
+
+            <!-- 主訴 -->
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-notion-muted mb-1">主訴</label>
+              <textarea rows="2" placeholder="来院時の主訴や症状..." oninput="updateCaseField('${c.id}', 'chiefComplaint', this.value)"
+                class="w-full px-3 py-2 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">${escapeHtml(c.chiefComplaint || '')}</textarea>
+            </div>
+          </div>
+
+          <div class="text-xs font-bold text-notion-muted mb-2">検査結果・経過メモ（ブロックエディタ）</div>
+          <div id="case-blocks-container"></div>
+        </div>
+      `;
+      ws.appendChild(scroll);
+
+      renderDiseaseTagPicker(scroll.querySelector('#case-disease-tags'), c.diseaseIds || [], (newIds) => {
+        c.diseaseIds = newIds;
+        c.updatedAt = Date.now();
+        saveDB();
+      });
+
+      mountBlockEditor(scroll.querySelector('#case-blocks-container'), {
+        getBlocks: () => c.blocks,
+        setBlocks: (b) => { c.blocks = b; },
+        onMutate: () => { c.updatedAt = Date.now(); saveDB(); }
+      });
+    }
+
+    function updateCaseField(id, field, val) {
+      const c = db.cases.find(item => item.id === id);
+      if (!c) return;
+      c[field] = val;
+      c.updatedAt = Date.now();
+      saveDB();
+      if (field === 'birthDate') {
+        const badge = document.getElementById('case-age-badge');
+        if (badge) badge.textContent = calcAge(val);
+      }
+      if (field === 'name' || field === 'species') {
+        renderSidebarList();
+        renderHeaderBreadcrumbs();
+      }
+    }
+
+    function calcAge(birthDateStr) {
+      if (!birthDateStr) return '年齢未設定';
+      const b = new Date(birthDateStr);
+      const now = new Date();
+      if (isNaN(b.getTime())) return '年齢未設定';
+      let years = now.getFullYear() - b.getFullYear();
+      let months = now.getMonth() - b.getMonth();
+      if (months < 0 || (months === 0 && now.getDate() < b.getDate())) {
+        years--;
+        months += 12;
+      }
+      if (years < 0) return '0歳0ヶ月';
+      return `${years}歳${months}ヶ月`;
+    }
+
+    // ---------- 5-3. 参考文献ビュー（Evernote風 2分割PDF＋メモ） ----------
+    function renderReferenceView(ws) {
+      const ref = db.references.find(r => r.id === currentItemId);
+      if (!ref) {
+        ws.innerHTML = `<div class="p-10 text-center text-sm text-notion-muted">左のサイドバーから参考文献を選択するか、「+ 新規参考文献」を作成してください。</div>`;
+        return;
+      }
+
+      const pdfUrl = getRefPdfPreviewUrl(ref);
+      const isMobile = window.innerWidth < 1024;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'flex-1 flex flex-col overflow-hidden';
+
+      // 上部メタバー（タイトル・カテゴリ・疾患タグ・スマホ切替タブ）
+      wrap.innerHTML = `
+        <div class="px-4 sm:px-6 py-3 border-b border-notion-border dark:border-notion-darkBorder bg-notion-sidebar/40 dark:bg-notion-darkSidebar/40 shrink-0 space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <select onchange="updateRefField('${ref.id}', 'category', this.value)"
+              class="px-2 py-1 rounded-lg text-xs font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-none">
+              ${REF_CATEGORIES.map(cat => `<option value="${cat}" ${cat === ref.category ? 'selected' : ''}>${cat}</option>`).join('')}
+            </select>
+            <input type="text" value="${escapeHtml(ref.title)}" placeholder="参考文献のタイトル..."
+              oninput="updateRefField('${ref.id}', 'title', this.value)"
+              class="flex-1 min-w-[200px] text-base sm:text-lg font-bold bg-transparent border-none focus:outline-none">
+            <button onclick="togglePdfPanel()" class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-notion-border dark:border-notion-darkBorder text-xs hover:bg-notion-hover dark:hover:bg-notion-darkHover">
+              ${pdfPanelVisible ? '◀ PDFパネルを隠す' : '▶ PDFパネルを表示'}
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div id="ref-disease-tags" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+
+          <!-- ソース登録バー（URL / PDFアップロード） -->
+          <div class="flex flex-wrap items-center gap-2 text-xs pt-1">
+            <input type="url" value="${escapeHtml(ref.url || '')}" placeholder="外部URL (PubMed, 論文リンクなど)..."
+              onchange="updateRefField('${ref.id}', 'url', this.value)"
+              class="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+            ${ref.url ? `<a href="${escapeHtml(ref.url)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-notion-hover dark:bg-notion-darkHover font-medium hover:underline">🔗 開く</a>` : ''}
+            <label class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer flex items-center gap-1 shrink-0">
+              <span>📄 PDFアップロード</span>
+              <input type="file" accept="application/pdf" onchange="handleRefPdfUpload('${ref.id}', event)" class="hidden">
+            </label>
+            ${ref.pdfName ? `<span class="text-[11px] text-emerald-600 dark:text-emerald-400 truncate max-w-[180px]">📎 ${escapeHtml(ref.pdfName)}</span>` : ''}
+          </div>
+
+          <!-- スマホ・タブレット縦向き用 タブ切替 -->
+          <div class="flex lg:hidden border-t border-notion-border dark:border-notion-darkBorder pt-2 gap-2">
+            <button onclick="setRefMobileTab('memo')" class="flex-1 py-1.5 rounded-lg text-xs font-bold ${currentRefMobileTab === 'memo' ? 'bg-blue-600 text-white' : 'bg-notion-hover dark:bg-notion-darkHover'}">📝 メモ</button>
+            <button onclick="setRefMobileTab('pdf')" class="flex-1 py-1.5 rounded-lg text-xs font-bold ${currentRefMobileTab === 'pdf' ? 'bg-blue-600 text-white' : 'bg-notion-hover dark:bg-notion-darkHover'}">📄 PDFビューア</button>
+          </div>
+        </div>
+
+        <!-- 2分割ボディ（PC/iPad横: 左PDF・右メモ / スマホ: タブ切替） -->
+        <div class="flex-1 flex overflow-hidden">
+          <!-- 左：PDFビューア -->
+          <div id="ref-pdf-pane" class="${
+            isMobile
+              ? (currentRefMobileTab === 'pdf' ? 'flex w-full' : 'hidden')
+              : (pdfPanelVisible ? 'flex w-1/2 border-r border-notion-border dark:border-notion-darkBorder' : 'hidden')
+          } flex-col bg-gray-100 dark:bg-[#141414] overflow-hidden">
+            <div class="px-3 py-1.5 bg-white dark:bg-[#1F1F1F] border-b border-notion-border dark:border-notion-darkBorder flex items-center justify-between text-xs shrink-0">
+              <span class="font-semibold truncate">📄 ${escapeHtml(ref.pdfName || 'PDF未登録')}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="changePdfZoom(-15)" class="px-2 py-0.5 rounded bg-notion-sidebar dark:bg-notion-darkHover">－</button>
+                <span class="text-[11px] w-10 text-center">${pdfZoom}%</span>
+                <button onclick="changePdfZoom(15)" class="px-2 py-0.5 rounded bg-notion-sidebar dark:bg-notion-darkHover">＋</button>
+                ${pdfUrl ? `<a href="${pdfUrl}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-medium">別タブ ↗</a>` : ''}
+              </div>
+            </div>
+            <div class="flex-1 overflow-auto flex items-center justify-center p-2">
+              ${pdfUrl ? `
+                <iframe src="${pdfUrl}" style="width:${pdfZoom}%; height:100%; min-height:100%;" class="bg-white rounded-lg shadow-sm border-none"></iframe>
+              ` : `
+                <div class="text-center p-8 text-xs text-notion-muted space-y-2">
+                  <div class="text-4xl">📄</div>
+                  <div class="font-semibold">PDFがまだ登録されていません</div>
+                  <div>上部の「PDFアップロード」からファイルを選択すると、<br>ここにPDFを表示しながら右側にメモを記入できます。</div>
+                  <div class="text-[11px] opacity-75">※ Google Drive連携中は自動で専用フォルダへ保存されます。</div>
+                </div>
+              `}
+            </div>
+          </div>
+
+          <!-- 右：ブロックメモ -->
+          <div id="ref-memo-pane" class="${
+            isMobile
+              ? (currentRefMobileTab === 'memo' ? 'flex w-full' : 'hidden')
+              : 'flex flex-1'
+          } flex-col overflow-y-auto px-4 sm:px-8 py-6 bg-notion-bg dark:bg-notion-darkBg">
+            <div class="max-w-2xl mx-auto w-full pb-28">
+              <div class="text-xs font-bold text-notion-muted mb-3">📝 参考文献メモ（アプリ内保存）</div>
+              <div id="ref-blocks-container"></div>
+            </div>
+          </div>
+        </div>
+      `;
+      ws.appendChild(wrap);
+
+      renderDiseaseTagPicker(wrap.querySelector('#ref-disease-tags'), ref.diseaseIds || [], (newIds) => {
+        ref.diseaseIds = newIds;
+        ref.updatedAt = Date.now();
+        saveDB();
+      });
+
+      mountBlockEditor(wrap.querySelector('#ref-blocks-container'), {
+        getBlocks: () => ref.blocks,
+        setBlocks: (b) => { ref.blocks = b; },
+        onMutate: () => { ref.updatedAt = Date.now(); saveDB(); }
+      });
+    }
+
+    function togglePdfPanel() {
+      pdfPanelVisible = !pdfPanelVisible;
+      renderMainWorkspace();
+    }
+
+    function setRefMobileTab(tab) {
+      currentRefMobileTab = tab;
+      renderMainWorkspace();
+    }
+
+    function changePdfZoom(delta) {
+      pdfZoom = Math.max(50, Math.min(200, pdfZoom + delta));
+      renderMainWorkspace();
+    }
+
+    function updateRefField(id, field, val) {
+      const ref = db.references.find(r => r.id === id);
+      if (!ref) return;
+      ref[field] = val;
+      ref.updatedAt = Date.now();
+      saveDB();
+      if (field === 'title' || field === 'category') {
+        renderSidebarList();
+        renderHeaderBreadcrumbs();
+      } else if (field === 'url') {
+        renderMainWorkspace();
+      }
+    }
+
+    function getRefPdfPreviewUrl(ref) {
+      if (localPdfBlobUrls[ref.id]) return localPdfBlobUrls[ref.id];
+      if (ref.driveFileId) return `https://drive.google.com/file/d/${ref.driveFileId}/preview`;
+      return null;
+    }
+
+    async function handleRefPdfUpload(refId, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const ref = db.references.find(r => r.id === refId);
+      if (!ref) return;
+
+      // まずローカルBlob URLで即プレビュー可能にする
+      const blobUrl = URL.createObjectURL(file);
+      localPdfBlobUrls[ref.id] = blobUrl;
+      ref.pdfName = file.name;
+      ref.updatedAt = Date.now();
+      saveDB();
+      renderMainWorkspace();
+
+      // Google Drive連携中なら専用フォルダへ自動アップロード
+      if (googleAccessToken) {
+        showToast('Google DriveへPDFをアップロード中...', 'info');
+        const fileId = await uploadPdfToDrive(file);
+        if (fileId) {
+          ref.driveFileId = fileId;
+          saveDB();
+          showToast('PDFをGoogle Driveに保存しました！', 'success');
+        }
+      } else {
+        showToast('ローカルプレビューに読み込みました（Drive連携後にクラウド保存可能）', 'info');
+      }
+      event.target.value = '';
+    }
+
+    // ---------- 共通：関連疾患タグピッカー（多対多） ----------
+    function renderDiseaseTagPicker(container, selectedIds, onChange) {
+      container.innerHTML = '';
+      selectedIds.forEach(disId => {
+        const dis = db.diseases.find(d => d.id === disId);
+        if (!dis) return;
+        const tag = document.createElement('span');
+        tag.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 text-xs font-medium';
+        tag.innerHTML = `
+          <button onclick="navigateTo('diseases', '${dis.id}')" class="hover:underline">${dis.icon || '🩺'} ${escapeHtml(dis.name)}</button>
+          <button class="ml-0.5 opacity-60 hover:opacity-100" title="解除">×</button>
+        `;
+        tag.querySelectorAll('button')[1].onclick = () => {
+          const next = selectedIds.filter(id => id !== disId);
+          onChange(next);
+          renderDiseaseTagPicker(container, next, onChange);
+        };
+        container.appendChild(tag);
+      });
+
+      const available = db.diseases.filter(d => !selectedIds.includes(d.id));
+      if (available.length > 0) {
+        const sel = document.createElement('select');
+        sel.className = 'px-2 py-0.5 rounded-full text-xs bg-white dark:bg-notion-darkBg border border-dashed border-notion-border dark:border-notion-darkBorder text-notion-muted cursor-pointer';
+        sel.innerHTML = `<option value="">+ 疾患を紐付け</option>` + available.map(d => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
+        sel.onchange = () => {
+          if (!sel.value) return;
+          const next = [...selectedIds, sel.value];
+          onChange(next);
+          renderDiseaseTagPicker(container, next, onChange);
+        };
+        container.appendChild(sel);
+      }
+    }
+
+    // =========================================================================
+    // 6. 新規作成・削除・診療科管理
+    // =========================================================================
+    function createDisease(deptId = null) {
+      const targetDept = deptId || db.departments[0]?.id || 'dept_other';
+      const newDis = {
+        id: uid(),
+        departmentId: targetDept,
+        name: '新しい疾患',
+        icon: '🩺',
+        updatedAt: Date.now(),
+        vetBlocks: [{ id: uid(), type: 'text', content: '' }],
+        inform: { overview: '', tests: '', treatment: '', prognosis: '', extraBlocks: [] }
+      };
+      db.diseases.unshift(newDis);
+      currentDiseaseTab = 'vet';
+      saveDB();
+      navigateTo('diseases', newDis.id);
+    }
+
+    function createCase(prelinkDiseaseId = null) {
+      const newCase = {
+        id: uid(),
+        name: '新しい症例',
+        species: '',
+        birthDate: '',
+        sex: 'オス',
+        weight: '',
+        diseaseIds: prelinkDiseaseId ? [prelinkDiseaseId] : [],
+        chiefComplaint: '',
+        updatedAt: Date.now(),
+        blocks: [{ id: uid(), type: 'text', content: '' }]
+      };
+      db.cases.unshift(newCase);
+      saveDB();
+      navigateTo('cases', newCase.id);
+    }
+
+    function createReference(prelinkDiseaseId = null) {
+      const newRef = {
+        id: uid(),
+        category: '論文',
+        title: '新しい参考文献',
+        diseaseIds: prelinkDiseaseId ? [prelinkDiseaseId] : [],
+        url: '',
+        pdfName: '',
+        driveFileId: '',
+        updatedAt: Date.now(),
+        blocks: [{ id: uid(), type: 'text', content: '' }]
+      };
+      db.references.unshift(newRef);
+      saveDB();
+      navigateTo('references', newRef.id);
+    }
+
+    function confirmDeleteItem(section, id) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = '削除の確認';
+      document.getElementById('confirm-msg').textContent = 'この項目を完全に削除してもよろしいですか？';
+      modal.classList.remove('hidden');
+      document.getElementById('confirm-ok-btn').onclick = () => {
+        db[section] = db[section].filter(i => i.id !== id);
+        if (currentItemId === id) currentItemId = db[section][0]?.id || null;
+        saveDB();
+        renderAll();
+        closeConfirmModal();
+        showToast('削除しました', 'info');
+      };
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    // 診療科管理モーダル
+    function openDeptModal() {
+      document.getElementById('dept-modal').classList.remove('hidden');
+      renderDeptList();
+    }
+    function closeDeptModal() {
+      document.getElementById('dept-modal').classList.add('hidden');
+    }
+    function renderDeptList() {
+      const list = document.getElementById('dept-list');
+      list.innerHTML = '';
+      db.departments.forEach(dep => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 p-2 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder';
+        row.innerHTML = `
+          <input type="text" value="${escapeHtml(dep.name)}" onchange="renameDepartment('${dep.id}', this.value)"
+            class="flex-1 bg-transparent font-medium focus:outline-none">
+          <button onclick="deleteDepartment('${dep.id}')" class="px-2 py-1 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30">削除</button>
+        `;
+        list.appendChild(row);
+      });
+    }
+    function addDepartment() {
+      const input = document.getElementById('new-dept-name');
+      const name = input.value.trim();
+      if (!name) return;
+      db.departments.push({ id: uid(), name });
+      input.value = '';
+      saveDB();
+      renderDeptList();
+      renderAll();
+    }
+    function renameDepartment(id, name) {
+      const dep = db.departments.find(d => d.id === id);
+      if (dep && name.trim()) {
+        dep.name = name.trim();
+        saveDB();
+        renderAll();
+      }
+    }
+    function deleteDepartment(id) {
+      if (db.departments.length <= 1) {
+        showToast('最低1つの診療科が必要です', 'error');
+        return;
+      }
+      db.departments = db.departments.filter(d => d.id !== id);
+      const fallback = db.departments[0].id;
+      db.diseases.forEach(d => { if (d.departmentId === id) d.departmentId = fallback; });
+      saveDB();
+      renderDeptList();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 7. Notion風ブロックエディタエンジン
+    // =========================================================================
+    function mountBlockEditor(container, target) {
+      activeEditorTarget = { container, ...target };
+      renderMountedBlocks();
+    }
+
+    function renderMountedBlocks() {
+      if (!activeEditorTarget) return;
+      const { container, getBlocks, setBlocks, onMutate } = activeEditorTarget;
+      let blocks = getBlocks();
+      if (!blocks || blocks.length === 0) {
+        blocks = [{ id: uid(), type: 'text', content: '' }];
+        setBlocks(blocks);
+      }
+
+      container.innerHTML = '';
+      let numCount = 0;
+
+      blocks.forEach((block, idx) => {
+        numCount = block.type === 'numbered' ? numCount + 1 : 0;
+        const row = document.createElement('div');
+        row.className = 'block-row group relative flex items-start gap-1 py-0.5 rounded-lg';
+        row.dataset.blockId = block.id;
+        row.draggable = true;
+
+        // ドラッグ＆ドロップ
+        row.addEventListener('dragstart', (e) => {
+          draggedBlockId = block.id;
+          row.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        });
+        row.addEventListener('dragend', () => {
+          row.classList.remove('dragging');
+          container.querySelectorAll('.block-row').forEach(el => el.classList.remove('drag-over-top', 'drag-over-bottom'));
+          draggedBlockId = null;
+        });
+        row.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (!draggedBlockId || draggedBlockId === block.id) return;
+          const rect = row.getBoundingClientRect();
+          row.classList.remove('drag-over-top', 'drag-over-bottom');
+          row.classList.add(e.clientY < rect.top + rect.height / 2 ? 'drag-over-top' : 'drag-over-bottom');
+        });
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (!draggedBlockId || draggedBlockId === block.id) return;
+          const rect = row.getBoundingClientRect();
+          const insertAfter = e.clientY >= rect.top + rect.height / 2;
+          const fromIdx = blocks.findIndex(b => b.id === draggedBlockId);
+          const [moved] = blocks.splice(fromIdx, 1);
+          const toIdx = blocks.findIndex(b => b.id === block.id);
+          blocks.splice(insertAfter ? toIdx + 1 : toIdx, 0, moved);
+          onMutate();
+          renderMountedBlocks();
+        });
+
+        // 左コントロール (+ と ⋮⋮)
+        const ctrl = document.createElement('div');
+        ctrl.className = 'flex items-center gap-0.5 pt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity select-none shrink-0 w-9 justify-end';
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'block-plus-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-sm';
+        plusBtn.textContent = '+';
+        plusBtn.onclick = (e) => { e.stopPropagation(); openSlashMenu(block.id, plusBtn); };
+
+        const handleBtn = document.createElement('button');
+        handleBtn.type = 'button';
+        handleBtn.className = 'block-handle-btn w-4 h-5 flex items-center justify-center rounded hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted text-xs cursor-grab';
+        handleBtn.textContent = '⋮⋮';
+        handleBtn.onclick = (e) => { e.stopPropagation(); openBlockActionMenu(block.id, handleBtn); };
+
+        ctrl.appendChild(plusBtn);
+        ctrl.appendChild(handleBtn);
+        row.appendChild(ctrl);
+
+        // 本体
+        const body = document.createElement('div');
+        body.className = 'flex-1 min-w-0';
+
+        if (block.type === 'divider') {
+          body.innerHTML = `<div class="py-3"><hr class="border-notion-border dark:border-notion-darkBorder"></div>`;
+        } else if (block.type === 'pageLink') {
+          const targetItem = (db[block.targetType] || []).find(i => i.id === block.targetId);
+          const label = targetItem ? (targetItem.name || targetItem.title) : 'リンク先を選択...';
+          const iconMap = { diseases: '🩺', cases: '🐶', references: '📚' };
+          const btn = document.createElement('button');
+          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 hover:border-blue-500 text-xs font-semibold text-blue-700 dark:text-blue-300 transition-colors';
+          btn.innerHTML = `<span>🔗</span><span>${iconMap[block.targetType] || ''} ${escapeHtml(label)}</span>`;
+          btn.onclick = () => {
+            if (targetItem) navigateTo(block.targetType, block.targetId);
+            else openPageLinkModal(block.id);
+          };
+          body.appendChild(btn);
+        } else {
+          const inner = document.createElement('div');
+          inner.className = 'flex items-start gap-2 w-full';
+
+          if (block.type === 'bullet') {
+            inner.innerHTML = `<span class="mt-2 w-1.5 h-1.5 rounded-full bg-notion-text dark:bg-notion-darkText shrink-0 ml-1"></span>`;
+          } else if (block.type === 'numbered') {
+            inner.innerHTML = `<span class="mt-0.5 text-sm font-medium text-notion-muted min-w-[1.2rem] text-right shrink-0">${numCount}.</span>`;
+          } else if (block.type === 'todo') {
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = !!block.checked;
+            cb.className = 'mt-1.5 w-4 h-4 accent-blue-600 cursor-pointer shrink-0';
+            cb.onchange = () => { block.checked = cb.checked; onMutate(); renderMountedBlocks(); };
+            inner.appendChild(cb);
+          } else if (block.type === 'callout') {
+            inner.className = 'flex items-start gap-2.5 w-full p-3 rounded-xl bg-notion-sidebar dark:bg-[#252525] border border-notion-border dark:border-notion-darkBorder';
+            inner.innerHTML = `<span class="text-base leading-none mt-0.5 shrink-0">💡</span>`;
+          }
+
+          const ed = document.createElement('div');
+          ed.contentEditable = 'true';
+          ed.dataset.blockId = block.id;
+          ed.textContent = block.content || '';
+          ed.spellcheck = false;
+
+          let cls = 'flex-1 min-w-0 break-words whitespace-pre-wrap leading-relaxed ';
+          let ph = "テキストを入力、または '/' でコマンド...";
+          if (block.type === 'h1') { cls += 'text-xl sm:text-2xl font-bold mt-3 mb-1'; ph = '見出し 1'; }
+          else if (block.type === 'h2') { cls += 'text-lg sm:text-xl font-bold mt-2.5 mb-0.5'; ph = '見出し 2'; }
+          else if (block.type === 'h3') { cls += 'text-base font-semibold mt-2'; ph = '見出し 3'; }
+          else if (block.type === 'todo') { cls += `text-sm ${block.checked ? 'line-through text-notion-muted' : ''}`; ph = 'ToDo...'; }
+          else if (block.type === 'quote') { cls += 'text-sm italic border-l-4 border-notion-text/40 pl-3 py-0.5 text-notion-muted'; ph = '引用...'; }
+          else if (block.type === 'code') { cls += 'font-mono text-xs bg-[#F7F6F3] dark:bg-[#1E1E1E] border border-notion-border dark:border-notion-darkBorder p-3 rounded-xl text-pink-600 dark:text-emerald-400'; ph = 'コード / 処方メモ...'; }
+          else { cls += 'text-sm'; }
+
+          ed.className = cls;
+          ed.dataset.placeholder = ph;
+
+          ed.addEventListener('input', () => {
+            block.content = ed.textContent;
+            onMutate();
+            if (ed.textContent === '/') openSlashMenu(block.id, ed);
+            else closeSlashMenu();
+          });
+
+          ed.addEventListener('keydown', (e) => {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter' && !e.shiftKey) {
+              if (block.type === 'code' && !(e.ctrlKey || e.metaKey)) return;
+              e.preventDefault();
+              closeSlashMenu();
+              if (['bullet', 'numbered', 'todo'].includes(block.type) && block.content.trim() === '') {
+                block.type = 'text';
+                onMutate();
+                renderMountedBlocks();
+                focusBlock(block.id);
+                return;
+              }
+              const nextType = ['bullet', 'numbered', 'todo'].includes(block.type) ? block.type : 'text';
+              const newBlock = { id: uid(), type: nextType, content: '', checked: false };
+              blocks.splice(idx + 1, 0, newBlock);
+              onMutate();
+              renderMountedBlocks();
+              focusBlock(newBlock.id);
+            } else if (e.key === 'Backspace' && ed.textContent === '') {
+              e.preventDefault();
+              closeSlashMenu();
+              if (block.type !== 'text') {
+                block.type = 'text';
+                onMutate();
+                renderMountedBlocks();
+                focusBlock(block.id);
+              } else if (blocks.length > 1 && idx > 0) {
+                const prev = blocks[idx - 1];
+                blocks.splice(idx, 1);
+                onMutate();
+                renderMountedBlocks();
+                if (prev) focusBlock(prev.id);
+              }
+            }
+          });
+
+          inner.appendChild(ed);
+          body.appendChild(inner);
+        }
+
+        row.appendChild(body);
+        container.appendChild(row);
+      });
+
+      // 末尾追加エリア
+      const addTail = document.createElement('div');
+      addTail.className = 'h-16 cursor-text flex items-start pt-2 pl-10 text-xs text-transparent hover:text-notion-muted/60 select-none';
+      addTail.textContent = '+ クリックしてブロックを追加...';
+      addTail.onclick = () => {
+        const last = blocks[blocks.length - 1];
+        if (last && last.type === 'text' && !last.content) { focusBlock(last.id); return; }
+        const nb = { id: uid(), type: 'text', content: '' };
+        blocks.push(nb);
+        onMutate();
+        renderMountedBlocks();
+        focusBlock(nb.id);
+      };
+      container.appendChild(addTail);
+    }
+
+    function focusBlock(blockId) {
+      requestAnimationFrame(() => {
+        const el = document.querySelector(`[contenteditable="true"][data-block-id="${blockId}"]`);
+        if (!el) return;
+        el.focus();
+        const range = document.createRange();
+        const sel = window.getSelection();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      });
+    }
+
+    // スラッシュメニュー＆ブロック操作
+    function renderSlashMenuItems() {
+      const box = document.getElementById('slash-menu-items');
+      box.innerHTML = '';
+      BLOCK_TYPES.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left';
+        btn.innerHTML = `
+          <div class="w-7 h-7 rounded-lg bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder flex items-center justify-center text-xs font-bold shrink-0">${item.icon}</div>
+          <div class="min-w-0">
+            <div class="text-xs font-medium">${item.label}</div>
+            <div class="text-[10px] text-notion-muted truncate">${item.desc}</div>
+          </div>
+        `;
+        btn.onclick = () => applyBlockType(item.type);
+        box.appendChild(btn);
+      });
+    }
+
+    function openSlashMenu(blockId, anchor) {
+      slashTargetBlockId = blockId;
+      const menu = document.getElementById('slash-menu');
+      menu.classList.remove('hidden');
+      positionPopup(menu, anchor);
+    }
+    function closeSlashMenu() {
+      document.getElementById('slash-menu').classList.add('hidden');
+      slashTargetBlockId = null;
+    }
+
+    function applyBlockType(newType) {
+      if (!activeEditorTarget || !slashTargetBlockId) return;
+      const blocks = activeEditorTarget.getBlocks();
+      const b = blocks.find(x => x.id === slashTargetBlockId);
+      if (b) {
+        b.type = newType;
+        if (b.content === '/') b.content = '';
+        if (newType === 'pageLink') {
+          const idCopy = b.id;
+          closeSlashMenu();
+          activeEditorTarget.onMutate();
+          renderMountedBlocks();
+          openPageLinkModal(idCopy);
+          return;
+        }
+        activeEditorTarget.onMutate();
+        renderMountedBlocks();
+        if (newType !== 'divider') focusBlock(b.id);
+      }
+      closeSlashMenu();
+    }
+
+    function openBlockActionMenu(blockId, anchor) {
+      actionTargetBlockId = blockId;
+      const menu = document.getElementById('block-action-menu');
+      menu.classList.remove('hidden');
+      positionPopup(menu, anchor);
+    }
+    function closeBlockActionMenu() {
+      document.getElementById('block-action-menu').classList.add('hidden');
+      actionTargetBlockId = null;
+    }
+
+    function blockMenuAction(act) {
+      if (!activeEditorTarget || !actionTargetBlockId) return;
+      const blocks = activeEditorTarget.getBlocks();
+      const idx = blocks.findIndex(b => b.id === actionTargetBlockId);
+      if (idx === -1) return;
+
+      if (act === 'up' && idx > 0) [blocks[idx-1], blocks[idx]] = [blocks[idx], blocks[idx-1]];
+      else if (act === 'down' && idx < blocks.length - 1) [blocks[idx+1], blocks[idx]] = [blocks[idx], blocks[idx+1]];
+      else if (act === 'duplicate') blocks.splice(idx + 1, 0, { ...blocks[idx], id: uid() });
+      else if (act === 'delete') {
+        if (blocks.length === 1) blocks[0] = { id: uid(), type: 'text', content: '' };
+        else blocks.splice(idx, 1);
+      } else if (act === 'convert') {
+        const idCopy = actionTargetBlockId;
+        const anchor = document.querySelector(`[data-block-id="${idCopy}"] .block-plus-btn`) || document.body;
+        closeBlockActionMenu();
+        openSlashMenu(idCopy, anchor);
+        return;
+      }
+      activeEditorTarget.onMutate();
+      renderMountedBlocks();
+      closeBlockActionMenu();
+    }
+
+    // ページリンク選択モーダル
+    let linkingBlockId = null;
+    function openPageLinkModal(blockId) {
+      linkingBlockId = blockId;
+      document.getElementById('page-link-modal').classList.remove('hidden');
+      document.getElementById('page-link-search').value = '';
+      renderPageLinkChoices('');
+    }
+    function closePageLinkModal() {
+      document.getElementById('page-link-modal').classList.add('hidden');
+      linkingBlockId = null;
+    }
+    function renderPageLinkChoices(q) {
+      const list = document.getElementById('page-link-list');
+      list.innerHTML = '';
+      const ql = q.trim().toLowerCase();
+      const all = [
+        ...db.diseases.map(d => ({ type: 'diseases', id: d.id, title: d.name, icon: '🩺', sub: '疾患' })),
+        ...db.cases.map(c => ({ type: 'cases', id: c.id, title: `${c.name} (${c.species})`, icon: '🐶', sub: '症例' })),
+        ...db.references.map(r => ({ type: 'references', id: r.id, title: r.title, icon: '📚', sub: r.category })),
+      ].filter(x => !ql || x.title.toLowerCase().includes(ql));
+
+      all.forEach(item => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left';
+        btn.innerHTML = `<span class="truncate font-medium">${item.icon} ${escapeHtml(item.title)}</span><span class="text-[10px] text-notion-muted shrink-0 ml-2">${item.sub}</span>`;
+        btn.onclick = () => {
+          if (activeEditorTarget && linkingBlockId) {
+            const b = activeEditorTarget.getBlocks().find(x => x.id === linkingBlockId);
+            if (b) {
+              b.targetType = item.type;
+              b.targetId = item.id;
+              activeEditorTarget.onMutate();
+              renderMountedBlocks();
+            }
+          }
+          closePageLinkModal();
+        };
+        list.appendChild(btn);
+      });
+    }
+
+    function positionPopup(menuEl, anchorEl) {
+      const rect = anchorEl.getBoundingClientRect();
+      let top = rect.bottom + 6;
+      if (top + 260 > window.innerHeight) top = Math.max(12, rect.top - 260);
+      let left = rect.left;
+      if (left + 250 > window.innerWidth) left = Math.max(12, window.innerWidth - 260);
+      menuEl.style.top = `${top}px`;
+      menuEl.style.left = `${left}px`;
+    }
+
+    // =========================================================================
+    // 8. グローバル検索（疾患・症例・参考文献・ブロック本文横断）
+    // =========================================================================
+    function handleGlobalSearch(query, source) {
+      const box = document.getElementById('global-search-results');
+      const q = query.trim().toLowerCase();
+      if (!q) { box.classList.add('hidden'); return; }
+
+      const anchor = document.getElementById(source === 'mobile' ? 'mobile-search-input' : 'desktop-search-input');
+      const rect = anchor.getBoundingClientRect();
+      box.style.top = `${rect.bottom + 6}px`;
+      box.style.left = source === 'mobile' ? '4vw' : `${rect.left}px`;
+
+      const hits = [];
+      db.diseases.forEach(d => {
+        const text = (d.name + ' ' + d.vetBlocks.map(b => b.content).join(' ') + ' ' + (d.inform?.overview || '')).toLowerCase();
+        if (text.includes(q)) hits.push({ section: 'diseases', id: d.id, icon: '🩺', badge: '疾患', title: d.name });
+      });
+      db.cases.forEach(c => {
+        const text = (c.name + ' ' + c.species + ' ' + c.chiefComplaint + ' ' + c.blocks.map(b => b.content).join(' ')).toLowerCase();
+        if (text.includes(q)) hits.push({ section: 'cases', id: c.id, icon: '🐶', badge: '症例', title: `${c.name} (${c.species})` });
+      });
+      db.references.forEach(r => {
+        const text = (r.title + ' ' + r.category + ' ' + r.blocks.map(b => b.content).join(' ')).toLowerCase();
+        if (text.includes(q)) hits.push({ section: 'references', id: r.id, icon: '📚', badge: r.category, title: r.title });
+      });
+
+      if (hits.length === 0) {
+        box.innerHTML = `<div class="p-4 text-xs text-notion-muted text-center">「${escapeHtml(query)}」に一致する項目はありません</div>`;
+      } else {
+        box.innerHTML = hits.slice(0, 15).map(h => `
+          <button onclick="navigateTo('${h.section}', '${h.id}')" class="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-left text-xs">
+            <span class="truncate font-medium">${h.icon} ${escapeHtml(h.title)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-notion-sidebar dark:bg-notion-darkBg text-[10px] text-notion-muted shrink-0 ml-2">${escapeHtml(h.badge)}</span>
+          </button>
+        `).join('');
+      }
+      box.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 9. アプリ内 Gemini AI 操作パネル（直接ブロック操作＋個人情報マスク）
+    // =========================================================================
+    function toggleGeminiDrawer(force) {
+      const dr = document.getElementById('gemini-drawer');
+      if (typeof force === 'boolean') dr.classList.toggle('hidden', !force);
+      else dr.classList.toggle('hidden');
+    }
+
+    function togglePrivacyFilter(checked) {
+      privacyFilterEnabled = checked;
+    }
+
+    function setGeminiPrompt(text) {
+      document.getElementById('gemini-prompt-input').value = text;
+      document.getElementById('gemini-prompt-input').focus();
+    }
+
+    function handleGeminiKeydown(e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        runGeminiAssistant();
+      }
+    }
+
+    function appendGeminiChat(role, text) {
+      const log = document.getElementById('gemini-chat-log');
+      const div = document.createElement('div');
+      div.className = role === 'user'
+        ? 'bg-blue-600 text-white p-2.5 rounded-xl ml-8 whitespace-pre-wrap'
+        : 'bg-white dark:bg-[#2A2A2A] p-2.5 rounded-xl mr-4 border border-notion-border dark:border-notion-darkBorder whitespace-pre-wrap';
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function callGeminiWithRetry(apiUrl, payload, retries = 3) {
+      let delay = 1000;
+      for (let i = 0; i <= retries; i++) {
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) return await res.json();
+        if (res.status === 429 && i < retries) {
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+          continue;
+        }
+        throw new Error(`HTTP ${res.status}`);
+      }
+    }
+
+    async function runGeminiAssistant() {
+      const input = document.getElementById('gemini-prompt-input');
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      const item = (db[currentSection] || []).find(i => i.id === currentItemId);
+      if (!item) {
+        showToast('操作対象のページを開いてください', 'error');
+        return;
+      }
+
+      input.value = '';
+      appendGeminiChat('user', prompt);
+      const sendBtn = document.getElementById('gemini-send-btn');
+      sendBtn.disabled = true;
+      sendBtn.textContent = '...';
+
+      // 現在のページコンテキストを構築（個人情報フィルタ適用）
+      let contextObj = JSON.parse(JSON.stringify(item));
+      if (currentSection === 'cases' && privacyFilterEnabled && contextObj.name) {
+        const realName = contextObj.name;
+        contextObj.name = '[患畜名]';
+        if (contextObj.chiefComplaint) contextObj.chiefComplaint = contextObj.chiefComplaint.split(realName).join('[患畜名]');
+        (contextObj.blocks || []).forEach(b => {
+          if (b.content) b.content = b.content.split(realName).join('[患畜名]');
+        });
+      }
+
+      const systemPrompt = `あなたは獣医師向けノートアプリ「VetDriveNote」に組み込まれたAIアシスタントです。
+ユーザーの指示に基づき、現在開いているページ（種別: ${currentSection}）のブロックを直接操作します。
+必ず指定されたJSONスキーマで応答してください。
+- action: "add_blocks"（末尾にブロック追加）, "replace_blocks"（現在のブロックを整理して置換）, "update_inform"（疾患の飼い主向けインフォーム資料を更新）, "message"（会話のみ）
+- blocks配列の各要素は type ("text"|"h1"|"h2"|"h3"|"bullet"|"numbered"|"todo"|"callout"|"quote"|"code") と content を持ちます。`;
+
+      const apiKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const payload = {
+        contents: [{
+          parts: [{
+            text: `【現在のページデータ】\n${JSON.stringify(contextObj)}\n\n【ユーザー指示】\n${prompt}`
+          }]
+        }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              reply: { type: "STRING", description: "ユーザーへの簡潔な実行報告メッセージ" },
+              action: { type: "STRING", enum: ["add_blocks", "replace_blocks", "update_inform", "message"] },
+              blocks: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    type: { type: "STRING" },
+                    content: { type: "STRING" }
+                  },
+                  required: ["type", "content"]
+                }
+              },
+              informUpdate: {
+                type: "OBJECT",
+                properties: {
+                  overview: { type: "STRING" },
+                  tests: { type: "STRING" },
+                  treatment: { type: "STRING" },
+                  prognosis: { type: "STRING" }
+                }
+              }
+            },
+            required: ["reply", "action"]
+          }
+        }
+      };
+
+      try {
+        const result = await callGeminiWithRetry(apiUrl, payload);
+        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('空のレスポンス');
+        const data = JSON.parse(text);
+
+        // アクションをエディタへ即時反映
+        if (data.action === 'add_blocks' && Array.isArray(data.blocks) && activeEditorTarget) {
+          const currentBlocks = activeEditorTarget.getBlocks();
+          data.blocks.forEach(b => currentBlocks.push({ id: uid(), type: b.type || 'text', content: b.content || '', checked: false }));
+          activeEditorTarget.onMutate();
+          renderMountedBlocks();
+        } else if (data.action === 'replace_blocks' && Array.isArray(data.blocks) && activeEditorTarget) {
+          const newBlocks = data.blocks.map(b => ({ id: uid(), type: b.type || 'text', content: b.content || '', checked: false }));
+          activeEditorTarget.setBlocks(newBlocks);
+          activeEditorTarget.onMutate();
+          renderMountedBlocks();
+        } else if (data.action === 'update_inform' && currentSection === 'diseases' && data.informUpdate) {
+          if (!item.inform) item.inform = { overview: '', tests: '', treatment: '', prognosis: '', extraBlocks: [] };
+          ['overview', 'tests', 'treatment', 'prognosis'].forEach(k => {
+            if (data.informUpdate[k]) item.inform[k] = data.informUpdate[k];
+          });
+          item.updatedAt = Date.now();
+          saveDB();
+          currentDiseaseTab = 'inform';
+          renderMainWorkspace();
+        }
+
+        appendGeminiChat('ai', data.reply || '操作を完了しました。');
+      } catch (err) {
+        console.error(err);
+        appendGeminiChat('ai', 'エラーが発生しました。設定画面でGemini APIキーが正しく設定されているかご確認ください。');
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = '実行';
+      }
+    }
+
+    // =========================================================================
+    // 10. Google Drive API v3 連動（A案：drive.fileスコープ）
+    // =========================================================================
+    function openSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('hidden');
+      updateDriveStatusUI();
+    }
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function copyOriginUrl() {
+      const el = document.getElementById('current-origin-input');
+      el.select();
+      document.execCommand('copy');
+      showToast('URLをコピーしました', 'success');
+    }
+
+    function saveApiSettings() {
+      localStorage.setItem(CLIENT_ID_KEY, document.getElementById('google-client-id-input').value.trim());
+      localStorage.setItem(GEMINI_KEY_STORAGE, document.getElementById('gemini-api-key-input').value.trim());
+      showToast('API設定を保存しました', 'success');
+    }
+
+    function updateDriveStatusUI() {
+      const ok = !!googleAccessToken;
+      const dotCls = ok ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-400';
+      ['header-drive-dot', 'sidebar-drive-dot', 'mobile-drive-dot'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.className = id === 'mobile-drive-dot' ? `absolute top-1 right-1 ${dotCls}` : dotCls;
+      });
+      const lbl = document.getElementById('header-drive-label');
+      if (lbl) lbl.textContent = ok ? 'Google Drive: 連携中' : 'Google Drive: 未連携';
+      document.getElementById('modal-drive-status').textContent = ok ? 'Google Drive に接続済み' : '未連携（ローカル保存のみ）';
+      const pill = document.getElementById('modal-status-pill');
+      pill.textContent = ok ? 'オンライン' : 'オフライン';
+      pill.className = ok
+        ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+        : 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+      document.getElementById('btn-drive-upload').disabled = !ok;
+      document.getElementById('btn-drive-download').disabled = !ok;
+    }
+
+    function signInWithGoogle() {
+      const clientId = document.getElementById('google-client-id-input').value.trim();
+      if (!clientId) {
+        showToast('先に Google OAuth クライアントID を入力してください', 'error');
+        return;
+      }
+      localStorage.setItem(CLIENT_ID_KEY, clientId);
+      if (typeof google === 'undefined' || !google.accounts?.oauth2) {
+        showToast('Google認証ライブラリを読み込み中です。数秒後にお試しください', 'error');
+        return;
+      }
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: DRIVE_SCOPE,
+        callback: async (res) => {
+          if (res.error) { showToast(`認証エラー: ${res.error}`, 'error'); return; }
+          googleAccessToken = res.access_token;
+          updateDriveStatusUI();
+          showToast('Google Drive にログインしました！', 'success');
+          await ensureDriveFolder();
+        }
+      });
+      tokenClient.requestAccessToken({ prompt: 'consent' });
+    }
+
+    async function ensureDriveFolder() {
+      if (!googleAccessToken) return null;
+      const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+        headers: { Authorization: `Bearer ${googleAccessToken}` }
+      });
+      const data = await res.json();
+      if (data.files && data.files.length > 0) {
+        driveFolderId = data.files[0].id;
+        return driveFolderId;
+      }
+      // フォルダ新規作成
+      const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${googleAccessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' })
+      });
+      const created = await createRes.json();
+      driveFolderId = created.id;
+      return driveFolderId;
+    }
+
+    async function uploadDbToDrive() {
+      if (!googleAccessToken) return;
+      try {
+        const folderId = await ensureDriveFolder();
+        const q = encodeURIComponent(`name='${DRIVE_DB_FILENAME}' and '${folderId}' in parents and trashed=false`);
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`, {
+          headers: { Authorization: `Bearer ${googleAccessToken}` }
+        });
+        const searchData = await searchRes.json();
+        driveDbFileId = searchData.files?.[0]?.id || null;
+
+        const metadata = driveDbFileId
+          ? { name: DRIVE_DB_FILENAME, mimeType: 'application/json' }
+          : { name: DRIVE_DB_FILENAME, mimeType: 'application/json', parents: [folderId] };
+
+        const boundary = '-------vetdrivenote_boundary';
+        const body = `\r\n--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(db, null, 2)}\r\n--${boundary}--`;
+        const url = driveDbFileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${driveDbFileId}?uploadType=multipart`
+          : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+
+        const res = await fetch(url, {
+          method: driveDbFileId ? 'PATCH' : 'POST',
+          headers: { Authorization: `Bearer ${googleAccessToken}`, 'Content-Type': `multipart/related; boundary="${boundary}"` },
+          body
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        showToast('Google Drive へ全データを保存しました！', 'success');
+      } catch (e) {
+        console.error(e);
+        showToast('Drive保存に失敗しました', 'error');
+      }
+    }
+
+    async function downloadDbFromDrive() {
+      if (!googleAccessToken) return;
+      try {
+        const folderId = await ensureDriveFolder();
+        const q = encodeURIComponent(`name='${DRIVE_DB_FILENAME}' and '${folderId}' in parents and trashed=false`);
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`, {
+          headers: { Authorization: `Bearer ${googleAccessToken}` }
+        });
+        const fileId = (await searchRes.json()).files?.[0]?.id;
+        if (!fileId) { showToast('Drive上に保存データが見つかりません', 'info'); return; }
+
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+          headers: { Authorization: `Bearer ${googleAccessToken}` }
+        });
+        const remote = await res.json();
+        if (remote && Array.isArray(remote.diseases)) {
+          db = remote;
+          saveDB();
+          applyTheme();
+          renderAll();
+          closeSettingsModal();
+          showToast('Google Drive からデータを復元しました！', 'success');
+        }
+      } catch (e) {
+        console.error(e);
+        showToast('Driveからの復元に失敗しました', 'error');
+      }
+    }
+
+    async function uploadPdfToDrive(file) {
+      try {
+        const folderId = await ensureDriveFolder();
+        const metadata = { name: file.name, mimeType: 'application/pdf', parents: [folderId] };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', file);
+        const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${googleAccessToken}` },
+          body: form
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        return data.id;
+      } catch (e) {
+        console.error(e);
+        return null;
+      }
+    }
+
+    // =========================================================================
+    // 11. Notion インポーター（ZIP / MD / CSV / PDF）
+    // =========================================================================
+    function openNotionImportModal() {
+      document.getElementById('notion-import-modal').classList.remove('hidden');
+      const log = document.getElementById('notion-import-log');
+      log.innerHTML = '';
+      log.classList.add('hidden');
+    }
+    function closeNotionImportModal() {
+      document.getElementById('notion-import-modal').classList.add('hidden');
+    }
+
+    function appendImportLog(msg) {
+      const log = document.getElementById('notion-import-log');
+      log.classList.remove('hidden');
+      log.innerHTML += `<div>${escapeHtml(msg)}</div>`;
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function handleNotionFiles(fileList) {
+      const target = document.getElementById('notion-import-target').value;
+      let count = 0;
+
+      for (const file of Array.from(fileList)) {
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (ext === 'zip') {
+          appendImportLog(`📦 ZIPを展開中: ${file.name}`);
+          const zip = await JSZip.loadAsync(file);
+          for (const [path, entry] of Object.entries(zip.files)) {
+            if (entry.dir) continue;
+            const eExt = path.split('.').pop().toLowerCase();
+            const baseName = path.split('/').pop().replace(/\s+[0-9a-f]{32}\.[^.]+$/i, '').replace(/\.[^.]+$/, '');
+            if (eExt === 'md') {
+              const mdText = await entry.async('string');
+              importMarkdownAsItem(target, baseName, mdText);
+              appendImportLog(`✅ MD取込: ${baseName}`);
+              count++;
+            } else if (eExt === 'pdf') {
+              const blob = await entry.async('blob');
+              const pdfFile = new File([blob], path.split('/').pop(), { type: 'application/pdf' });
+              const refId = uid();
+              localPdfBlobUrls[refId] = URL.createObjectURL(pdfFile);
+              db.references.unshift({
+                id: refId, category: '論文', title: baseName, diseaseIds: [], url: '', pdfName: pdfFile.name, driveFileId: '',
+                updatedAt: Date.now(), blocks: [{ id: uid(), type: 'text', content: 'NotionエクスポートZIPから自動抽出されたPDFです。' }]
+              });
+              appendImportLog(`📄 PDF抽出: ${pdfFile.name}`);
+              count++;
+            }
+          }
+        } else if (ext === 'md' || ext === 'csv') {
+          const text = await file.text();
+          const title = file.name.replace(/\.[^.]+$/, '');
+          importMarkdownAsItem(target, title, text);
+          appendImportLog(`✅ 取込完了: ${title}`);
+          count++;
+        } else if (ext === 'pdf') {
+          const refId = uid();
+          localPdfBlobUrls[refId] = URL.createObjectURL(file);
+          db.references.unshift({
+            id: refId, category: '論文', title: file.name.replace(/\.pdf$/i, ''), diseaseIds: [], url: '', pdfName: file.name, driveFileId: '',
+            updatedAt: Date.now(), blocks: [{ id: uid(), type: 'text', content: '' }]
+          });
+          appendImportLog(`📄 PDF取込: ${file.name}`);
+          count++;
+        }
+      }
+
+      if (count > 0) {
+        saveDB();
+        renderAll();
+        showToast(`${count}件のNotionデータをインポートしました！`, 'success');
+      }
+      document.getElementById('notion-file-input').value = '';
+    }
+
+    function parseMarkdownToBlocks(md) {
+      const lines = md.split(/\r?\n/);
+      const blocks = [];
+      lines.forEach(line => {
+        const t = line.trim();
+        if (!t) return;
+        if (t.startsWith('# ')) blocks.push({ id: uid(), type: 'h1', content: t.slice(2) });
+        else if (t.startsWith('## ')) blocks.push({ id: uid(), type: 'h2', content: t.slice(3) });
+        else if (t.startsWith('### ')) blocks.push({ id: uid(), type: 'h3', content: t.slice(4) });
+        else if (t.startsWith('- [x] ') || t.startsWith('- [X] ')) blocks.push({ id: uid(), type: 'todo', content: t.slice(6), checked: true });
+        else if (t.startsWith('- [ ] ')) blocks.push({ id: uid(), type: 'todo', content: t.slice(6), checked: false });
+        else if (t.startsWith('- ') || t.startsWith('* ')) blocks.push({ id: uid(), type: 'bullet', content: t.slice(2) });
+        else if (/^\d+\.\s/.test(t)) blocks.push({ id: uid(), type: 'numbered', content: t.replace(/^\d+\.\s/, '') });
+        else if (t.startsWith('> ')) blocks.push({ id: uid(), type: 'quote', content: t.slice(2) });
+        else if (t === '---' || t === '***') blocks.push({ id: uid(), type: 'divider', content: '' });
+        else blocks.push({ id: uid(), type: 'text', content: t });
+      });
+      return blocks.length ? blocks : [{ id: uid(), type: 'text', content: '' }];
+    }
+
+    function importMarkdownAsItem(target, title, mdText) {
+      const blocks = parseMarkdownToBlocks(mdText);
+      const now = Date.now();
+      if (target === 'diseases') {
+        db.diseases.unshift({
+          id: uid(), departmentId: db.departments[0]?.id || 'dept_other', name: title, icon: '🩺', updatedAt: now,
+          vetBlocks: blocks, inform: { overview: '', tests: '', treatment: '', prognosis: '', extraBlocks: [] }
+        });
+      } else if (target === 'cases') {
+        db.cases.unshift({
+          id: uid(), name: title, species: '', birthDate: '', sex: 'オス', weight: '', diseaseIds: [], chiefComplaint: '', updatedAt: now, blocks
+        });
+      } else {
+        db.references.unshift({
+          id: uid(), category: '論文', title, diseaseIds: [], url: '', pdfName: '', driveFileId: '', updatedAt: now, blocks
+        });
+      }
+    }
+
+    // =========================================================================
+    // 12. JSON / Markdown エクスポート＆ユーティリティ
+    // =========================================================================
+    function exportAllJson() {
+      downloadFile(DRIVE_DB_FILENAME, JSON.stringify(db, null, 2), 'application/json');
+      showToast('JSONファイルを出力しました', 'success');
+    }
+
+    function importAllJson(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && Array.isArray(parsed.diseases)) {
+            db = parsed;
+            saveDB();
+            applyTheme();
+            renderAll();
+            closeSettingsModal();
+            showToast('JSONデータを復元しました！', 'success');
+          }
+        } catch (err) { showToast('無効なJSONファイルです', 'error'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function exportAllMarkdown() {
+      let md = `# VetDriveNote エクスポート\n\n`;
+      md += `## 🩺 疾患マスタ\n\n`;
+      db.diseases.forEach(d => {
+        md += `### ${d.name}\n`;
+        (d.vetBlocks || []).forEach(b => { if (b.content) md += `- ${b.content}\n`; });
+        md += `\n`;
+      });
+      md += `## 🐶 症例\n\n`;
+      db.cases.forEach(c => {
+        md += `### ${c.name} (${c.species} / ${calcAge(c.birthDate)} / ${c.sex} / ${c.weight}kg)\n主訴: ${c.chiefComplaint}\n`;
+        (c.blocks || []).forEach(b => { if (b.content) md += `- ${b.content}\n`; });
+        md += `\n`;
+      });
+      md += `## 📚 参考文献\n\n`;
+      db.references.forEach(r => {
+        md += `### [${r.category}] ${r.title}\nURL: ${r.url || '-'}\n`;
+        (r.blocks || []).forEach(b => { if (b.content) md += `- ${b.content}\n`; });
+        md += `\n`;
+      });
+      downloadFile('vet_drive_notes.md', md, 'text/markdown');
+      showToast('Markdownファイルを出力しました', 'success');
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const div = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        info: 'bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900'
+      };
+      div.className = `px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold pointer-events-auto transition-all duration-300 ${colors[type]}`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => { div.classList.add('opacity-0'); setTimeout(() => div.remove(), 300); }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+
+</body></html>```
