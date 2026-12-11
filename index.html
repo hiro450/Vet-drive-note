@@ -3,6 +3,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VetDriveNote — 獣医師向け Google Drive連動ノート</title>
+  <!-- カスタムアプリアイコン & PWA（ホーム画面全画面起動）設定 -->
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
+  <link rel="icon" type="image/png" href="./icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="VetDriveNote">
+  <meta name="theme-color" content="#0f172a">
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -129,7 +136,8 @@
     <!-- ワークスペースヘッダー -->
     <div class="h-12 px-3 flex items-center justify-between border-b border-notion-border/60 dark:border-notion-darkBorder/60 shrink-0">
       <div class="flex items-center gap-2 min-w-0">
-        <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-teal-500 to-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-xs shrink-0">🐾</div>
+        <img src="./icon.png" alt="VetDriveNote" class="w-7 h-7 rounded-lg object-cover shadow-sm shrink-0" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+        <div style="display:none;" class="w-7 h-7 rounded-lg bg-gradient-to-br from-teal-500 to-blue-600 text-white items-center justify-center text-xs font-bold shadow-sm shrink-0">🐾</div>
         <span class="font-bold text-sm truncate tracking-tight">VetDriveNote</span>
       </div>
       <div class="flex items-center gap-1">
@@ -424,6 +432,42 @@
         <input id="page-link-search" type="text" placeholder="疾患・症例・参考文献を検索..." oninput="renderPageLinkChoices(this.value)" class="w-full px-3 py-2 text-xs bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
       </div>
       <div id="page-link-list" class="flex-1 overflow-y-auto p-2 space-y-1 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 2段階 疾患セレクターモーダル ==================== -->
+  <div id="disease-selector-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white dark:bg-[#222] border border-notion-border dark:border-notion-darkBorder rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+      <!-- ヘッダー -->
+      <div class="px-4 py-3 border-b border-notion-border dark:border-notion-darkBorder flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-bold text-sm">🩺 関連疾患を選択</h3>
+          <p class="text-[11px] text-notion-muted">診療科カテゴリから選ぶか、キーワードで検索して複数選択できます</p>
+        </div>
+        <button onclick="closeDiseaseSelectorModal()" class="p-1.5 rounded-lg hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-muted">✕</button>
+      </div>
+
+      <!-- キーワード検索ボックス -->
+      <div class="p-3 border-b border-notion-border dark:border-notion-darkBorder shrink-0 bg-notion-sidebar/40 dark:bg-notion-darkSidebar/40">
+        <div class="relative flex items-center">
+          <svg class="w-4 h-4 absolute left-3 text-notion-muted pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <input id="disease-selector-search" type="text" placeholder="疾患名・診療科カテゴリ名で検索..."
+            oninput="handleDiseaseSelectorSearch(this.value)"
+            class="w-full pl-9 pr-8 py-2 text-xs bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <button id="disease-selector-search-clear" onclick="clearDiseaseSelectorSearch()" class="hidden absolute right-2.5 text-notion-muted hover:text-notion-text text-xs px-1">✕</button>
+        </div>
+      </div>
+
+      <!-- メインコンテンツ（検索結果 OR 2段階選択） -->
+      <div id="disease-selector-body" class="flex-1 overflow-hidden flex flex-col sm:flex-row min-h-[280px]">
+        <!-- JSで動的描画 -->
+      </div>
+
+      <!-- フッター -->
+      <div class="px-4 py-2.5 border-t border-notion-border dark:border-notion-darkBorder flex items-center justify-between bg-notion-sidebar/50 dark:bg-notion-darkSidebar/50 shrink-0 text-xs">
+        <span id="disease-selector-count" class="text-notion-muted font-medium">選択中: 0件</span>
+        <button onclick="closeDiseaseSelectorModal()" class="px-4 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold transition-colors">完了</button>
+      </div>
     </div>
   </div>
 
@@ -820,7 +864,34 @@
     // =========================================================================
     // 3. 初期化・テーマ・ナビゲーション
     // =========================================================================
+    function registerPwaManifest() {
+      try {
+        const iconUrl = new URL('./icon.png', window.location.href).href;
+        const manifest = {
+          name: 'VetDriveNote',
+          short_name: 'VetDriveNote',
+          display: 'standalone',
+          start_url: window.location.href,
+          background_color: '#0f172a',
+          theme_color: '#0f172a',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(blob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestUrl;
+        document.head.appendChild(link);
+      } catch (e) {
+        console.warn('PWA Manifest登録をスキップしました:', e);
+      }
+    }
+
     function init() {
+      registerPwaManifest();
       applyTheme();
       renderSlashMenuItems();
       renderAll();
@@ -1348,217 +1419,23 @@
       if (!c) return;
       c[field] = val;
       c.updatedAt = Date.now();
-      saveDB();
-      if (field === 'birthDate') {
-        const badge = document.getElementById('case-age-badge');
-        if (badge) badge.textContent = calcAge(val);
-      }
-      if (field === 'name' || field === 'species') {
-        renderSidebarList();
-        renderHeaderBreadcrumbs();
-      }
-    }
+    // ---------- 共通：関連疾患タグピッカー（多対多・2段階選択モーダル対応） ----------
+    let diseaseSelectorCtx = {
+      selectedIds: [],
+      onChange: null,
+      tagContainer: null,
+      activeDeptId: null,
+      mobileStep: 'dept', // 'dept' | 'disease'
+      searchQuery: ''
+    };
 
-    function calcAge(birthDateStr) {
-      if (!birthDateStr) return '年齢未設定';
-      const b = new Date(birthDateStr);
-      const now = new Date();
-      if (isNaN(b.getTime())) return '年齢未設定';
-      let years = now.getFullYear() - b.getFullYear();
-      let months = now.getMonth() - b.getMonth();
-      if (months < 0 || (months === 0 && now.getDate() < b.getDate())) {
-        years--;
-        months += 12;
-      }
-      if (years < 0) return '0歳0ヶ月';
-      return `${years}歳${months}ヶ月`;
-    }
-
-    // ---------- 5-3. 参考文献ビュー（Evernote風 2分割PDF＋メモ） ----------
-    function renderReferenceView(ws) {
-      const ref = db.references.find(r => r.id === currentItemId);
-      if (!ref) {
-        ws.innerHTML = `<div class="p-10 text-center text-sm text-notion-muted">左のサイドバーから参考文献を選択するか、「+ 新規参考文献」を作成してください。</div>`;
-        return;
-      }
-
-      const pdfUrl = getRefPdfPreviewUrl(ref);
-      const isMobile = window.innerWidth < 1024;
-
-      const wrap = document.createElement('div');
-      wrap.className = 'flex-1 flex flex-col overflow-hidden';
-
-      // 上部メタバー（タイトル・カテゴリ・疾患タグ・スマホ切替タブ）
-      wrap.innerHTML = `
-        <div class="px-4 sm:px-6 py-3 border-b border-notion-border dark:border-notion-darkBorder bg-notion-sidebar/40 dark:bg-notion-darkSidebar/40 shrink-0 space-y-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <select onchange="updateRefField('${ref.id}', 'category', this.value)"
-              class="px-2 py-1 rounded-lg text-xs font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-none">
-              ${REF_CATEGORIES.map(cat => `<option value="${cat}" ${cat === ref.category ? 'selected' : ''}>${cat}</option>`).join('')}
-            </select>
-            <input type="text" value="${escapeHtml(ref.title)}" placeholder="参考文献のタイトル..."
-              oninput="updateRefField('${ref.id}', 'title', this.value)"
-              class="flex-1 min-w-[200px] text-base sm:text-lg font-bold bg-transparent border-none focus:outline-none">
-            <button onclick="togglePdfPanel()" class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-notion-border dark:border-notion-darkBorder text-xs hover:bg-notion-hover dark:hover:bg-notion-darkHover">
-              ${pdfPanelVisible ? '◀ PDFパネルを隠す' : '▶ PDFパネルを表示'}
-            </button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <div id="ref-disease-tags" class="flex flex-wrap items-center gap-1.5"></div>
-          </div>
-
-          <!-- ソース登録バー（URL / PDFアップロード） -->
-          <div class="flex flex-wrap items-center gap-2 text-xs pt-1">
-            <input type="url" value="${escapeHtml(ref.url || '')}" placeholder="外部URL (PubMed, 論文リンクなど)..."
-              onchange="updateRefField('${ref.id}', 'url', this.value)"
-              class="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
-            ${ref.url ? `<a href="${escapeHtml(ref.url)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-notion-hover dark:bg-notion-darkHover font-medium hover:underline">🔗 開く</a>` : ''}
-            <label class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer flex items-center gap-1 shrink-0">
-              <span>📄 PDFアップロード</span>
-              <input type="file" accept="application/pdf" onchange="handleRefPdfUpload('${ref.id}', event)" class="hidden">
-            </label>
-            ${ref.pdfName ? `<span class="text-[11px] text-emerald-600 dark:text-emerald-400 truncate max-w-[180px]">📎 ${escapeHtml(ref.pdfName)}</span>` : ''}
-          </div>
-
-          <!-- スマホ・タブレット縦向き用 タブ切替 -->
-          <div class="flex lg:hidden border-t border-notion-border dark:border-notion-darkBorder pt-2 gap-2">
-            <button onclick="setRefMobileTab('memo')" class="flex-1 py-1.5 rounded-lg text-xs font-bold ${currentRefMobileTab === 'memo' ? 'bg-blue-600 text-white' : 'bg-notion-hover dark:bg-notion-darkHover'}">📝 メモ</button>
-            <button onclick="setRefMobileTab('pdf')" class="flex-1 py-1.5 rounded-lg text-xs font-bold ${currentRefMobileTab === 'pdf' ? 'bg-blue-600 text-white' : 'bg-notion-hover dark:bg-notion-darkHover'}">📄 PDFビューア</button>
-          </div>
-        </div>
-
-        <!-- 2分割ボディ（PC/iPad横: 左PDF・右メモ / スマホ: タブ切替） -->
-        <div class="flex-1 flex overflow-hidden">
-          <!-- 左：PDFビューア -->
-          <div id="ref-pdf-pane" class="${
-            isMobile
-              ? (currentRefMobileTab === 'pdf' ? 'flex w-full' : 'hidden')
-              : (pdfPanelVisible ? 'flex w-1/2 border-r border-notion-border dark:border-notion-darkBorder' : 'hidden')
-          } flex-col bg-gray-100 dark:bg-[#141414] overflow-hidden">
-            <div class="px-3 py-1.5 bg-white dark:bg-[#1F1F1F] border-b border-notion-border dark:border-notion-darkBorder flex items-center justify-between text-xs shrink-0">
-              <span class="font-semibold truncate">📄 ${escapeHtml(ref.pdfName || 'PDF未登録')}</span>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="changePdfZoom(-15)" class="px-2 py-0.5 rounded bg-notion-sidebar dark:bg-notion-darkHover">－</button>
-                <span class="text-[11px] w-10 text-center">${pdfZoom}%</span>
-                <button onclick="changePdfZoom(15)" class="px-2 py-0.5 rounded bg-notion-sidebar dark:bg-notion-darkHover">＋</button>
-                ${pdfUrl ? `<a href="${pdfUrl}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-medium">別タブ ↗</a>` : ''}
-              </div>
-            </div>
-            <div class="flex-1 overflow-auto flex items-center justify-center p-2">
-              ${pdfUrl ? `
-                <iframe src="${pdfUrl}" style="width:${pdfZoom}%; height:100%; min-height:100%;" class="bg-white rounded-lg shadow-sm border-none"></iframe>
-              ` : `
-                <div class="text-center p-8 text-xs text-notion-muted space-y-2">
-                  <div class="text-4xl">📄</div>
-                  <div class="font-semibold">PDFがまだ登録されていません</div>
-                  <div>上部の「PDFアップロード」からファイルを選択すると、<br>ここにPDFを表示しながら右側にメモを記入できます。</div>
-                  <div class="text-[11px] opacity-75">※ Google Drive連携中は自動で専用フォルダへ保存されます。</div>
-                </div>
-              `}
-            </div>
-          </div>
-
-          <!-- 右：ブロックメモ -->
-          <div id="ref-memo-pane" class="${
-            isMobile
-              ? (currentRefMobileTab === 'memo' ? 'flex w-full' : 'hidden')
-              : 'flex flex-1'
-          } flex-col overflow-y-auto px-4 sm:px-8 py-6 bg-notion-bg dark:bg-notion-darkBg">
-            <div class="max-w-2xl mx-auto w-full pb-28">
-              <div class="text-xs font-bold text-notion-muted mb-3">📝 参考文献メモ（アプリ内保存）</div>
-              <div id="ref-blocks-container"></div>
-            </div>
-          </div>
-        </div>
-      `;
-      ws.appendChild(wrap);
-
-      renderDiseaseTagPicker(wrap.querySelector('#ref-disease-tags'), ref.diseaseIds || [], (newIds) => {
-        ref.diseaseIds = newIds;
-        ref.updatedAt = Date.now();
-        saveDB();
-      });
-
-      mountBlockEditor(wrap.querySelector('#ref-blocks-container'), {
-        getBlocks: () => ref.blocks,
-        setBlocks: (b) => { ref.blocks = b; },
-        onMutate: () => { ref.updatedAt = Date.now(); saveDB(); }
-      });
-    }
-
-    function togglePdfPanel() {
-      pdfPanelVisible = !pdfPanelVisible;
-      renderMainWorkspace();
-    }
-
-    function setRefMobileTab(tab) {
-      currentRefMobileTab = tab;
-      renderMainWorkspace();
-    }
-
-    function changePdfZoom(delta) {
-      pdfZoom = Math.max(50, Math.min(200, pdfZoom + delta));
-      renderMainWorkspace();
-    }
-
-    function updateRefField(id, field, val) {
-      const ref = db.references.find(r => r.id === id);
-      if (!ref) return;
-      ref[field] = val;
-      ref.updatedAt = Date.now();
-      saveDB();
-      if (field === 'title' || field === 'category') {
-        renderSidebarList();
-        renderHeaderBreadcrumbs();
-      } else if (field === 'url') {
-        renderMainWorkspace();
-      }
-    }
-
-    function getRefPdfPreviewUrl(ref) {
-      if (localPdfBlobUrls[ref.id]) return localPdfBlobUrls[ref.id];
-      if (ref.driveFileId) return `https://drive.google.com/file/d/${ref.driveFileId}/preview`;
-      return null;
-    }
-
-    async function handleRefPdfUpload(refId, event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const ref = db.references.find(r => r.id === refId);
-      if (!ref) return;
-
-      // まずローカルBlob URLで即プレビュー可能にする
-      const blobUrl = URL.createObjectURL(file);
-      localPdfBlobUrls[ref.id] = blobUrl;
-      ref.pdfName = file.name;
-      ref.updatedAt = Date.now();
-      saveDB();
-      renderMainWorkspace();
-
-      // Google Drive連携中なら専用フォルダへ自動アップロード
-      if (googleAccessToken) {
-        showToast('Google DriveへPDFをアップロード中...', 'info');
-        const fileId = await uploadPdfToDrive(file);
-        if (fileId) {
-          ref.driveFileId = fileId;
-          saveDB();
-          showToast('PDFをGoogle Driveに保存しました！', 'success');
-        }
-      } else {
-        showToast('ローカルプレビューに読み込みました（Drive連携後にクラウド保存可能）', 'info');
-      }
-      event.target.value = '';
-    }
-
-    // ---------- 共通：関連疾患タグピッカー（多対多） ----------
     function renderDiseaseTagPicker(container, selectedIds, onChange) {
       container.innerHTML = '';
       selectedIds.forEach(disId => {
         const dis = db.diseases.find(d => d.id === disId);
         if (!dis) return;
         const tag = document.createElement('span');
-        tag.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 text-xs font-medium';
+        tag.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 text-xs font-medium';
         tag.innerHTML = `
           <button onclick="navigateTo('diseases', '${dis.id}')" class="hover:underline">${dis.icon || '🩺'} ${escapeHtml(dis.name)}</button>
           <button class="ml-0.5 opacity-60 hover:opacity-100" title="解除">×</button>
@@ -1571,19 +1448,213 @@
         container.appendChild(tag);
       });
 
-      const available = db.diseases.filter(d => !selectedIds.includes(d.id));
-      if (available.length > 0) {
-        const sel = document.createElement('select');
-        sel.className = 'px-2 py-0.5 rounded-full text-xs bg-white dark:bg-notion-darkBg border border-dashed border-notion-border dark:border-notion-darkBorder text-notion-muted cursor-pointer';
-        sel.innerHTML = `<option value="">+ 疾患を紐付け</option>` + available.map(d => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
-        sel.onchange = () => {
-          if (!sel.value) return;
-          const next = [...selectedIds, sel.value];
-          onChange(next);
-          renderDiseaseTagPicker(container, next, onChange);
-        };
-        container.appendChild(sel);
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-notion-darkBg border border-dashed border-teal-500/70 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30 transition-colors';
+      addBtn.innerHTML = `<span>＋</span><span>疾患を追加</span>`;
+      addBtn.onclick = () => openDiseaseSelectorModal(selectedIds, onChange, container);
+      container.appendChild(addBtn);
+    }
+
+    function openDiseaseSelectorModal(selectedIds, onChange, tagContainer) {
+      diseaseSelectorCtx = {
+        selectedIds: [...selectedIds],
+        onChange,
+        tagContainer,
+        activeDeptId: db.departments[0]?.id || null,
+        mobileStep: 'dept',
+        searchQuery: ''
+      };
+      const searchInput = document.getElementById('disease-selector-search');
+      searchInput.value = '';
+      document.getElementById('disease-selector-search-clear').classList.add('hidden');
+      document.getElementById('disease-selector-modal').classList.remove('hidden');
+      renderDiseaseSelectorBody();
+      setTimeout(() => searchInput.focus(), 50);
+    }
+
+    function closeDiseaseSelectorModal() {
+      document.getElementById('disease-selector-modal').classList.add('hidden');
+    }
+
+    function handleDiseaseSelectorSearch(val) {
+      diseaseSelectorCtx.searchQuery = val.trim().toLowerCase();
+      document.getElementById('disease-selector-search-clear').classList.toggle('hidden', !val);
+      renderDiseaseSelectorBody();
+    }
+
+    function clearDiseaseSelectorSearch() {
+      const searchInput = document.getElementById('disease-selector-search');
+      searchInput.value = '';
+      handleDiseaseSelectorSearch('');
+      searchInput.focus();
+    }
+
+    function selectDiseaseSelectorDept(deptId) {
+      diseaseSelectorCtx.activeDeptId = deptId;
+      diseaseSelectorCtx.mobileStep = 'disease';
+      renderDiseaseSelectorBody();
+    }
+
+    function backToDiseaseSelectorDepts() {
+      diseaseSelectorCtx.mobileStep = 'dept';
+      renderDiseaseSelectorBody();
+    }
+
+    function toggleDiseaseSelection(diseaseId) {
+      const idx = diseaseSelectorCtx.selectedIds.indexOf(diseaseId);
+      if (idx >= 0) {
+        diseaseSelectorCtx.selectedIds.splice(idx, 1);
+      } else {
+        diseaseSelectorCtx.selectedIds.push(diseaseId);
       }
+      const next = [...diseaseSelectorCtx.selectedIds];
+      if (diseaseSelectorCtx.onChange) {
+        diseaseSelectorCtx.onChange(next);
+      }
+      if (diseaseSelectorCtx.tagContainer) {
+        renderDiseaseTagPicker(diseaseSelectorCtx.tagContainer, next, diseaseSelectorCtx.onChange);
+      }
+      renderDiseaseSelectorBody();
+    }
+
+    function renderDiseaseSelectorBody() {
+      const body = document.getElementById('disease-selector-body');
+      const countEl = document.getElementById('disease-selector-count');
+      countEl.textContent = `選択中: ${diseaseSelectorCtx.selectedIds.length}件`;
+      body.innerHTML = '';
+
+      const q = diseaseSelectorCtx.searchQuery;
+
+      // 1. キーワード検索モード（カテゴリを横断して直接一覧表示）
+      if (q) {
+        const hits = db.diseases.filter(d => {
+          const dept = db.departments.find(dep => dep.id === d.departmentId);
+          const deptName = dept ? dept.name.toLowerCase() : '';
+          return (d.name || '').toLowerCase().includes(q) || deptName.includes(q);
+        });
+
+        const listWrap = document.createElement('div');
+        listWrap.className = 'flex-1 overflow-y-auto p-3 space-y-1.5';
+        if (hits.length === 0) {
+          listWrap.innerHTML = `<div class="py-10 text-center text-xs text-notion-muted">「${escapeHtml(q)}」に一致する疾患はありません</div>`;
+        } else {
+          hits.forEach(d => {
+            const dept = db.departments.find(dep => dep.id === d.departmentId);
+            const isSelected = diseaseSelectorCtx.selectedIds.includes(d.id);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left text-xs transition-colors ${
+              isSelected
+                ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-500 text-teal-900 dark:text-teal-200 font-semibold'
+                : 'bg-white dark:bg-notion-darkBg border-notion-border dark:border-notion-darkBorder hover:border-teal-400'
+            }`;
+            btn.onclick = () => toggleDiseaseSelection(d.id);
+            btn.innerHTML = `
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs shrink-0 ${isSelected ? 'bg-teal-600 text-white' : 'border border-notion-border dark:border-notion-darkBorder'}">${isSelected ? '✓' : ''}</span>
+                <span>${d.icon || '🩺'}</span>
+                <span class="truncate">${escapeHtml(d.name)}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-notion-sidebar dark:bg-notion-darkSidebar text-[10px] text-notion-muted shrink-0 ml-2">${escapeHtml(dept ? dept.name : '未分類')}</span>
+            `;
+            listWrap.appendChild(btn);
+          });
+        }
+        body.appendChild(listWrap);
+        return;
+      }
+
+      // 2. 2段階選択モード（左：診療科カテゴリ / 右：選択カテゴリの疾患ページ）
+      const isMobile = window.innerWidth < 640;
+
+      // ステップ1：診療科カテゴリペイン
+      const deptPane = document.createElement('div');
+      deptPane.className = `${
+        isMobile
+          ? (diseaseSelectorCtx.mobileStep === 'dept' ? 'flex w-full' : 'hidden')
+          : 'flex w-52 border-r border-notion-border dark:border-notion-darkBorder'
+      } flex-col overflow-y-auto p-2.5 space-y-1 bg-notion-sidebar/40 dark:bg-notion-darkSidebar/40 shrink-0`;
+
+      const deptHeader = document.createElement('div');
+      deptHeader.className = 'px-2 py-1 text-[11px] font-bold text-notion-muted uppercase tracking-wider';
+      deptHeader.textContent = '1. 診療科カテゴリ';
+      deptPane.appendChild(deptHeader);
+
+      db.departments.forEach(dep => {
+        const deptDiseases = db.diseases.filter(d => d.departmentId === dep.id);
+        const selectedInDept = deptDiseases.filter(d => diseaseSelectorCtx.selectedIds.includes(d.id)).length;
+        const isActive = dep.id === diseaseSelectorCtx.activeDeptId;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors text-left ${
+          isActive && !isMobile
+            ? 'bg-white dark:bg-notion-darkBg font-bold text-teal-700 dark:text-teal-300 shadow-xs border border-notion-border dark:border-notion-darkBorder'
+            : 'hover:bg-notion-hover dark:hover:bg-notion-darkHover text-notion-text dark:text-notion-darkText'
+        }`;
+        btn.onclick = () => selectDiseaseSelectorDept(dep.id);
+        btn.innerHTML = `
+          <span class="truncate">🏥 ${escapeHtml(dep.name)}</span>
+          <div class="flex items-center gap-1 shrink-0 ml-1">
+            ${selectedInDept > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">${selectedInDept}</span>` : ''}
+            <span class="px-1.5 py-0.5 rounded-full bg-notion-hover dark:bg-notion-darkHover text-[10px] text-notion-muted">${deptDiseases.length}</span>
+            ${isMobile ? `<span class="text-notion-muted ml-0.5">›</span>` : ''}
+          </div>
+        `;
+        deptPane.appendChild(btn);
+      });
+
+      // ステップ2：疾患ページ一覧ペイン
+      const diseasePane = document.createElement('div');
+      diseasePane.className = `${
+        isMobile
+          ? (diseaseSelectorCtx.mobileStep === 'disease' ? 'flex w-full' : 'hidden')
+          : 'flex flex-1'
+      } flex-col overflow-y-auto p-3 space-y-1.5`;
+
+      const activeDept = db.departments.find(d => d.id === diseaseSelectorCtx.activeDeptId);
+      const step2Header = document.createElement('div');
+      step2Header.className = 'flex items-center justify-between pb-1.5 mb-1 border-b border-notion-border/60 dark:border-notion-darkBorder/60';
+      step2Header.innerHTML = `
+        <div class="flex items-center gap-2">
+          ${isMobile ? `<button type="button" onclick="backToDiseaseSelectorDepts()" class="px-2 py-1 rounded-lg bg-notion-sidebar dark:bg-notion-darkHover text-xs font-semibold">← カテゴリに戻る</button>` : ''}
+          <span class="text-xs font-bold text-notion-muted">2. ${escapeHtml(activeDept ? activeDept.name : '疾患')} のページ</span>
+        </div>
+      `;
+      diseasePane.appendChild(step2Header);
+
+      const targetDiseases = db.diseases.filter(d => d.departmentId === diseaseSelectorCtx.activeDeptId);
+      if (targetDiseases.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'py-10 text-center text-xs text-notion-muted';
+        empty.textContent = 'この診療科に登録されている疾患はありません';
+        diseasePane.appendChild(empty);
+      } else {
+        targetDiseases.forEach(d => {
+          const isSelected = diseaseSelectorCtx.selectedIds.includes(d.id);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left text-xs transition-colors ${
+            isSelected
+              ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-500 text-teal-900 dark:text-teal-200 font-semibold'
+              : 'bg-white dark:bg-notion-darkBg border-notion-border dark:border-notion-darkBorder hover:border-teal-400'
+          }`;
+          btn.onclick = () => toggleDiseaseSelection(d.id);
+          btn.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs shrink-0 ${isSelected ? 'bg-teal-600 text-white' : 'border border-notion-border dark:border-notion-darkBorder'}">${isSelected ? '✓' : ''}</span>
+              <span>${d.icon || '🩺'}</span>
+              <span class="truncate">${escapeHtml(d.name)}</span>
+            </div>
+            <span class="text-[10px] ${isSelected ? 'text-teal-600 dark:text-teal-400' : 'text-notion-muted'} shrink-0 ml-2">${isSelected ? '紐付け済み' : '選択'}</span>
+          `;
+          diseasePane.appendChild(btn);
+        });
+      }
+
+      body.appendChild(deptPane);
+      body.appendChild(diseasePane);
     }
 
     // =========================================================================
@@ -2652,4 +2723,4 @@
     window.addEventListener('DOMContentLoaded', init);
   </script>
 
-</body></html>```
+</body></html>
